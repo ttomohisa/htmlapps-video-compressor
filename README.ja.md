@@ -17,7 +17,7 @@
 
 高速版は初回起動時に分離設定のためページが一度自動更新される場合があります。GitHub Pagesの `/mt/` に限り、同じ配信元のService Workerを利用します。
 
-> **CSPについて:** WebAssembly実行用に `script-src` へ限定的な `'wasm-unsafe-eval'` を指定しています。JavaScriptの `eval()` を許可する `'unsafe-eval'` は使わず、`connect-src 'none'` で実行時通信を遮断します。
+> 埋め込みWebAssemblyのコンパイルには `'wasm-unsafe-eval'` を使用し、fetchやWebSocketなどによる通信は `connect-src 'none'` で遮断します。PagesのMulti-thread版では、同一配信元のスクリプトを読み込む権限を別途指定し、分離用の補助スクリプトを読み込みます。
 
 ## 主な機能
 
@@ -29,8 +29,7 @@
 - 出力フレームレート、圧縮速度、音声ビットレート
 - オーディオ削除
 - 選択した出力ビットレートと動画時間から圧縮後サイズを概算
-- 32 MiB以下の動画は選択直後に一度読み込み、MEMFS経由で処理（後から元ファイルを読み直すことによる権限エラーを回避）
-- 大きな動画はWORKERFSで参照し、元動画を丸ごとMEMFSへ複製しない構成を維持
+- 32 MiB以下の動画は選択時にメモリへ読み込み、MEMFSで処理。より大きな動画や選択時に読み込めなかった動画は、WORKERFSで必要な部分を参照
 - 映像ビットレートの解析完了を待たずに圧縮可能。現在の設定を使い、解析は安全に中断
 - 書き出し欄で10・25・50 MBを選ぶか、目標ファイルサイズを直接入力すると、音声トラックの有無と動画の長さに合わせて映像ビットレートを自動調整。圧縮後に上限との差を表示します。
 - 再圧縮を中止した場合や失敗した場合も、直前の結果をプレビュー・保存できます。スマートフォンの下部ボタンは圧縮完了後に「保存」に切り替わります。
@@ -45,7 +44,7 @@
 
 ## FFmpeg WASMの取り込み方
 
-このリポジトリには大きなWASMを直接コミットしません。`dependencies.json` に使用する **FFmpeg WASM Builderのバージョンを1か所だけ**固定し、ビルド時にGitHub Releaseから取得します。
+リポジトリに含まれる2つの配布用HTMLには、それぞれのエンジンが埋め込まれています。再ビルド時は `dependencies.json` で固定したFFmpeg WASM BuilderのReleaseからSingle-thread版とMulti-thread版のZIPを取得します。それぞれを `SHA256SUMS.txt` で検証して、対応するHTMLに `ffmpeg.js` と `ffmpeg.wasm` を埋め込みます。
 
 現在の固定バージョン:
 
@@ -71,11 +70,16 @@ build-standalone.bat
 dist/
 ├─ index.html
 ├─ index.self-extract.html
+├─ index.mt.html
+├─ index.mt.self-extract.html
 ├─ dependency-manifest.json
+├─ dependency-manifest.mt.json
 ├─ self-extract-manifest.json
+├─ self-extract-manifest.mt.json
 └─ .nojekyll
 
-video-compressor.html   # dist/index.html と同内容
+video-compressor.html      # dist/index.html と同内容
+video-compressor.mt.html   # dist/index.mt.html と同内容
 ```
 
 通常版だけ生成する場合:
@@ -90,7 +94,7 @@ video-compressor.html   # dist/index.html と同内容
 .\build-standalone.ps1 -ForceDownload
 ```
 
-Builderの変更をRelease前に確認する場合は、Builder側で `build-video-compressor.bat` を実行した後、その生成先を直接指定できます。
+Builderの変更をローカルで確認する場合は、Builder側で両方のスレッド構成の `video-compressor` をビルドし、`single-thread` と `multi-thread` を含む親ディレクトリを指定します。
 
 ```text
 build-with-local-ffmpeg.bat ..\htmlapps-ffmpeg-wasm-builder\dist\video-compressor
@@ -113,9 +117,9 @@ update-ffmpeg.bat 1.10.3
 1. 動画をドロップまたは選択します。
 2. 基本情報と入力の準備ができれば、映像ビットレートの解析完了を待たずに圧縮できます。解析が終われば元動画の実測値が表示され、おすすめ値も更新される場合があります。
 3. 「H.264 / MP4」または「VP9 / WebM」を選びます。
-4. 必要なら解像度、ビットレート、fps、圧縮速度、音声設定を調整し、保存ファイル名を入力します。
-5. 「この設定で圧縮」を押します。スマートフォンでは下部の「圧縮」からも実行できます。解析中に押した場合は解析を中断し、画面に表示されている設定で圧縮します。
-6. 生成されたMP4/WebMをプレビューし、「保存」または「共有」を押します。
+4. 添付容量などに上限がある場合は、「目標ファイルサイズ」で10・25・50 MBのいずれかを選ぶか、任意の値を入力します。目標に合わせて映像ビットレートが自動調整されます。「解除」を押すと手動で設定できます。「詳細設定」では解像度、フレームレート、圧縮速度、音声、保存ファイル名も変更できます。
+5. 「圧縮する」を押します。スマートフォンでは下部の「圧縮」も使えます。解析中でも、その時点で表示されている設定で圧縮できます。
+6. 「元動画」と「圧縮後」を切り替えて画質を確認します。結果には実際のサイズと、目標を指定した場合は目標との差が表示されます。「保存」または「共有」を押してください。同じ動画で設定を試し直す場合は「設定を変更」から「この設定で再圧縮」を選びます。
 
 初期値はH.264 / MP4です。一般にブラウザ内でのエンコードが速く再生互換性も高いためです。VP9 / WebMは、処理時間よりファイル容量を優先するときに選ぶ想定です。
 
@@ -126,7 +130,7 @@ update-ffmpeg.bat 1.10.3
 - 選択動画と圧縮結果を永続保存しない
 - `ffmpeg.js` と `ffmpeg.wasm` を単一HTMLへ内包
 - FFmpeg処理は専用Workerで実行
-- 32 MiB以下の動画は選択時にメモリへ一時保存してMEMFSで処理し、大きな動画はWORKERFS経由で参照して全体コピーを避ける。動画は外部送信・永続保存しない
+- 選択時に読み込んだ動画はメモリ内に一時保持し、選択した動画を削除するか、別の動画に切り替えたときに解放
 - WASMバイトを `instantiateWasm` へ直接渡し、`file://` でもWASMのURL解決を不要にする
 - Workerソースも1つのBlobへまとめ、ネストした `importScripts()` を使わない
 - Single-thread版はSharedArrayBuffer / COOP / COEP不要。Multi-thread版にはSharedArrayBufferとcross-origin isolationが必要
@@ -151,6 +155,12 @@ update-ffmpeg.bat 1.10.3
 powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 ```
 
+## アプリのリリース
+
+配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.0.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.0.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
+
+リリースするには `app.config.json` の `version` を更新し（今回は `1.3.7` から `1.4.0`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.0`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
+
 ## ライセンス
 
 このアプリのリポジトリは **GPL-3.0-or-later** です。内包する `htmlapps-ffmpeg-wasm-builder` のFFmpeg/x264/libvpx/Opusコアは、GPLのx264をリンクするため **GPL-2.0-or-later** として配布されます。libvpxとOpusの個別ライセンス・特許許諾情報もBuilderのRelease bundleに含めます。
@@ -159,7 +169,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## 入力切り替えの回帰テスト
 
-PowerShellに加えてNode.js 22以降を用意してください。`node scripts/test-source-lifecycle.cjs` でテンプレートのテストを実行できます。HTMLのパスを引数に渡すと通常版の生成物も確認できます。`scripts/check-repository.ps1` はビルド前にソースとルート配布HTMLを確認し、ビルド後に生成HTMLとルート配布物の一致も確認します。テンプレートを変更したら `build-standalone.ps1` で配布HTMLを再生成してください。
+PowerShellに加えてNode.js 22以降を用意してください。`node scripts/test-source-lifecycle.cjs` でテンプレートのテストを実行できます。HTMLのパスを引数に渡すと通常版の生成物も確認できます。`scripts/check-repository.ps1` はテンプレートを検査し、両方のスレッド構成をビルドして、生成HTMLのテストと各ルート配布HTMLとの一致確認を行います。テンプレートを変更したら `build-standalone.ps1` で配布HTMLを再生成してください。
 
 実際のアプリスクリプトを使い、DOM・動画イベント・Worker通信・タイマー・埋め込みコア準備だけをテスト用に制御します。架空の小さなファイル情報と出力バイト列で、入力の切り替え・削除、古いコールバック、キャンセル直後の再試行、リソース解放、H.264/VP9の引数と出力名を確認します。動画のデコードやWASM実行は行いません。ブラウザー、実動画、オフライン、保存・共有、モバイルの手動確認は `VERIFY_OFFLINE.md` に従って別途行ってください。
 
@@ -170,5 +180,3 @@ PowerShellに加えてNode.js 22以降を用意してください。`node script
 Browser Kitty本番ではMulti-thread単一HTMLに対応するCOOP / COEPヘッダーを動画圧縮ページだけで提供します。GitHub Pagesでは `/` が標準版、[`/mt/`](https://ttomohisa.github.io/htmlapps-video-compressor/mt/) がMulti-thread版です。GitHub Pagesは必要なヘッダーを個別指定できないため、`/mt/` 専用HTMLのみ、同一originの `coi-serviceworker` でレスポンスヘッダーを補います。元の `dist/index.mt.html` / `video-compressor.mt.html` は外部スクリプト不要の単一HTMLのままです。
 
 Pages版の補助スクリプトは `/mt/` の範囲内に限定し、ユーザー動画を送信しません。Pages版Multi-threadだけCSPへ `script-src 'self'` と `worker-src 'self'` を追加して補助スクリプトを許可します。`connect-src 'none'` は維持します。ブラウザがService Workerに対応していない場合はMulti-threadが動かない理由を表示し、Single-threadへ黙って切り替えません。実装とライセンスは [ST / MT配信仕様](docs/MULTITHREAD.md) を参照してください。
-
-詳細は [ST / MT配信仕様](docs/MULTITHREAD.md) を参照してください。

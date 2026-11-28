@@ -1,0 +1,103 @@
+name: Release standalone downloads
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - app.config.json
+      - .github/workflows/release.yml
+      - scripts/package-release.py
+      - scripts/publish-release.cjs
+      - tests/release.test.cjs
+      - tests/check-release-package.py
+      - build-standalone.ps1
+      - scripts/build-self-extract.ps1
+      - scripts/check-repository.ps1
+      - dependencies.json
+      - licenses/**
+      - LICENSE
+      - THIRD_PARTY_NOTICES.md
+      - README*.md
+      - VERIFY_OFFLINE.md
+      - docs/ARCHITECTURE.md
+      - docs/MULTITHREAD.md
+      - docs/preview.png
+      - assets/screenshot-en.png
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare versions across the push
+        id: plan
+        run: node scripts/publish-release.cjs
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: steps.plan.outputs.build == 'true'
+        with:
+          node-version: 24
+      - name: Exercise draft publication and recovery without credentials
+        if: steps.plan.outputs.build == 'true'
+        run: node --test tests/release.test.cjs
+      - name: Build and verify this commit
+        if: steps.plan.outputs.build == 'true'
+        shell: pwsh
+        run: ./scripts/check-repository.ps1
+      - name: Prepare standalone downloads and SHA-256 checksums
+        if: steps.plan.outputs.build == 'true'
+        run: python scripts/package-release.py release-assets
+      - name: Verify ZIP, versions, embedded files and checksums
+        if: steps.plan.outputs.build == 'true'
+        run: python tests/check-release-package.py release-assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: standalone-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-v${{ needs.package.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact_id }}
+          path: release-assets
+          merge-multiple: true
+      - name: Tag the verified commit, complete the draft and publish
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        env:
+          APP_VERSION: ${{ needs.package.outputs.version }}
+        with:
+          script: |
+            const { publish } = require('./scripts/publish-release.cjs');
+            await publish(github, context, process.env.APP_VERSION, 'release-assets');

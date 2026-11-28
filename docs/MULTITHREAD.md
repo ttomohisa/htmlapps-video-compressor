@@ -5,7 +5,7 @@ Both editions use the same checksum-verified FFmpeg WASM Builder v1.10.3 release
 | Variant | Standalone | Requirements |
 | --- | --- | --- |
 | Single-thread | dist/index.html / video-compressor.html | Direct file:// or HTTP(S); no SharedArrayBuffer or isolation headers |
-| Multi-thread | dist/index.mt.html / video-compressor.mt.html | HTTP(S), SharedArrayBuffer, COOP same-origin and COEP require-corp |
+| Multi-thread | dist/index.mt.html / video-compressor.mt.html | Secure context (HTTPS or localhost HTTP), SharedArrayBuffer, COOP `same-origin` and COEP `require-corp` |
 
 Each edition has a matching self-extracting HTML and separate dependency/self-extract manifest. Use build-standalone.ps1 -Threading single-thread or -Threading multi-thread if only one edition is needed.
 

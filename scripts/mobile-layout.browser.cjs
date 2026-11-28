@@ -48,6 +48,13 @@ async function main(){
     if(file===cfg.file&&language==='ja'&&width===320)await checkSizeToSave(page);
     const badge=page.locator('[data-i18n="'+cfg.badge+'"]');assert.equal((await badge.textContent()).trim(),language==='ja'?'完全ローカル処理':'Fully local processing');
     if(await badge.isVisible())await bounds(badge,width,height,label,false);
+    const overview=page.locator('.app-overview');
+    const overviewBox=await overview.boundingBox();
+    const badgeBox=await overview.locator('.privacy-chip').boundingBox();
+    const introBox=await overview.locator('.app-intro').boundingBox();
+    assert.ok(Math.abs(badgeBox.x+badgeBox.width-overviewBox.x-overviewBox.width)<2,label+': privacy indicator aligns with the right edge');
+    assert.ok(introBox.x+introBox.width<=badgeBox.x+1 || introBox.y+introBox.height<=badgeBox.y+1,label+': introduction and indicator do not overlap');
+    if(width>=830)assert.ok(badgeBox.y<introBox.y+introBox.height,label+': desktop indicator shares the introduction row');
     assert.equal(await page.locator(cfg.footer).isVisible(),width>cfg.bp,label+': informational footer');
     if(cfg.slug==='temporary-links'){
      await page.locator('#urlInput').fill('https://example.com/synthetic');await page.locator('#noteInput').fill('Synthetic layout check');await page.locator('#addButton').click();assert.match(await page.locator('#list').textContent(),/Synthetic layout check/);assert.equal(await page.locator('#addButton').isEnabled(),true);

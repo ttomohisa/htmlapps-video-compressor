@@ -22,5 +22,8 @@ test('the opening screen and help explain what can be saved before the controls 
   assert.match(main.split('<div class="workspace">')[0], /data-i18n="appTagline">[^<]*保存/);
   assert.match(help, /id="helpTitle" data-i18n="helpTitle">使い方と注意事項</);
   assert.match(help.split('<ol')[0], /data-i18n="helpIntro">[^<]*保存/);
-  assert.match(html.match(/<header class="app-header">[\s\S]*?<\/header>/)[0], /data-i18n="privacyShort"/);
+  const overview = main.match(/<div class="app-overview">[\s\S]*?data-i18n="privacyShort"/);
+  assert.ok(overview);
+  assert.match(overview[0], /data-i18n="appTagline"/);
+  assert.equal((html.match(/data-i18n="privacyShort"/g) || []).length, 1);
 });

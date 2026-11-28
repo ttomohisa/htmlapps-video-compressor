@@ -4,14 +4,12 @@
 
 1. `dependencies.json` pins one FFmpeg WASM Builder version.
 2. `build-standalone.ps1` derives tag/asset names from that version.
-3. It downloads the Release `SHA256SUMS.txt` and binary ZIP.
-4. The ZIP SHA-256 is verified before extraction.
+3. It obtains the release's `SHA256SUMS.txt` and the separate ST and MT binary ZIPs, using the local cache when available.
+4. The build verifies each ZIP's SHA-256 against the release checksum list.
 5. `ffmpeg.js` and `ffmpeg.wasm` are hashed and embedded as Base64 in the application bundle.
-6. `dist/dependency-manifest.json` records the resolved Release and corresponding-source URL.
-7. `dist/index.html` is verified, then optionally wrapped as `dist/index.self-extract.html`.
-8. A normal build copies `dist/index.html` to root `video-compressor.html`.
-
-Only this build phase uses the network.
+6. `dist/dependency-manifest.json` and `dist/dependency-manifest.mt.json` record each edition's archive checksum and the common corresponding-source URL and checksum.
+7. The build verifies `dist/index.html` and `dist/index.mt.html` and optionally produces a self-extracting HTML for each.
+8. A normal build copies those readable files to `video-compressor.html` and `video-compressor.mt.html` at the repository root.
 
 ## Runtime flow
 
@@ -41,7 +39,7 @@ H.265/x265 is not included in this profile. The project avoids adding it as the 
 
 ## Network boundary
 
-The generated HTML uses `connect-src 'none'`. The source checker rejects runtime `fetch`, XHR, WebSocket, EventSource, dynamic `import()`, `importScripts()`, and unexpected URLs. Build scripts/configuration are the only locations allowed to contain dependency URLs.
+The standalone HTML uses `connect-src 'none'`. The engine and media processing run locally. Help links to the embedded dependency's corresponding source when the user chooses to open it. The GitHub Pages `/mt/` entry can load a same-origin Service Worker during startup to establish cross-origin isolation. Its scope and CSP are described in [ST / MT distribution](MULTITHREAD.md).
 
 ## Source and worker ownership
 

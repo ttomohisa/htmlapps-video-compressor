@@ -487,6 +487,11 @@ test('header language action is localized and survives repeated round trips', ()
     assert.equal(e.el('languageButton').title, ja ? '英語に切り替え' : 'Switch to Japanese');
     assert.equal(e.el('helpButton').getAttribute('aria-label'), ja ? 'ヘルプ' : 'Help');
     assert.equal(e.el('helpButton').title, ja ? 'ヘルプ' : 'Help');
+    for (const id of ['helpCloseButton', 'settingInfoCloseButton', 'resetConfirmCloseButton']) {
+      assert.equal(e.el(id).getAttribute('aria-label'), ja ? '閉じる' : 'Close', id);
+    }
+    assert.equal(e.el('renameCloseButton').getAttribute('aria-label'), ja ? 'キャンセル' : 'Cancel');
+    assert.equal(e.el('mobileBar').getAttribute('aria-label'), ja ? 'モバイル操作' : 'Mobile actions');
     assert.equal(e.api.t('privacyShort'), ja ? '完全ローカル処理' : 'Fully local processing');
     assert.deepEqual({ file: e.api.state.file, codec: e.el('codecSelect').value, bitrate: e.el('bitrateInput').value }, before);
     e.el('languageButton').click();
@@ -876,4 +881,61 @@ test('opening detailed settings works from the mobile dock and the result', asyn
   e.el('editSettingsButton').click();
   assert.equal(e.el('settingsDetails').open, true);
   assert.equal(e.el('resolutionSelect').focused, true);
+});
+
+test('the native file picker accepts the same video again after a read failure', async () => {
+  const e = environment();
+  const input = e.el('fileInput');
+  const file = e.fixture();
+  function chooseFile() {
+    if (input.value === file.name) return;
+    input.files = [file];
+    input.value = file.name;
+    input.dispatch('change');
+  }
+  e.core.resolve(new Uint8Array([0]));
+  chooseFile();
+  e.metadata(); await flush();
+  e.workers.at(-1).reply(e.inspection()); await flush();
+  const run = e.api.compress(); await flush();
+  e.workers.at(-1).fail('NotReadableError'); await run;
+  const generation = e.api.state.fileGeneration;
+  e.el('chooseAfterError').click();
+  chooseFile();
+  assert.equal(e.api.state.fileGeneration, generation + 1);
+  assert.equal(e.el('progressCard').classList.contains('is-visible'), false);
+  e.api.clearFile();
+});
+
+test('replacement clears old source estimates and automatic FPS before early compression', async () => {
+  const e = environment();
+  e.core.resolve(new Uint8Array([0]));
+  const first = e.api.selectFile(e.fixture());
+  e.metadata(); await flush();
+  const report = JSON.parse(new TextDecoder().decode(e.inspection(60)));
+  report.audio = null;
+  e.workers.at(-1).reply(new TextEncoder().encode(JSON.stringify(report)).buffer);
+  await first;
+  assert.equal(e.el('fpsSelect').value, '30');
+  assert.equal(e.el('removeAudio').disabled, true);
+  const second = e.api.selectFile(e.fixture('second.mp4', 400000));
+  assert.equal(e.el('originalBarSize').textContent, '400 KB');
+  assert.equal(e.el('estimateSize').textContent, '—');
+  assert.equal(e.el('removeAudio').disabled, false);
+  e.metadata(2); await flush();
+  const run = e.api.compress(); await flush();
+  const args = Array.from(e.workers.at(-1).message.payload.args);
+  assert.equal(args[args.indexOf('--fps') + 1], '0');
+  e.api.cancel(); await Promise.all([second, run]);
+});
+
+test('switching language during encoding localizes progress without resetting it', async () => {
+  const e = environment();
+  await e.ready();
+  const run = e.api.compress(); await flush();
+  e.workers.at(-1).onmessage({data:{event:'progress',ratio:0.42}});
+  e.el('languageButton').click();
+  assert.equal(e.el('progressTitle').textContent, e.api.t('compressing'));
+  assert.equal(e.el('progressPercent').textContent, '42%');
+  e.api.cancel(); await run;
 });

@@ -33,9 +33,10 @@
     .field,.select-wrap,.number-wrap{min-width:0}
     .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
     .section-head h2{margin:0;font-size:18px;line-height:1.4;letter-spacing:-.015em;font-weight:700}
-    .privacy-chip{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:12px;line-height:1.3}
+    .app-overview{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin-bottom:14px}
+    .privacy-chip{display:flex;align-items:center;gap:5px;margin-inline-start:auto;white-space:nowrap;color:var(--muted);font-size:12px;line-height:1.3}
     .privacy-chip svg{width:13px;height:13px;flex:none;color:var(--accent)}
-    .app-intro{margin:0 0 14px;font-size:16px;line-height:1.55;font-weight:550}
+    .app-intro{margin:0;font-size:16px;line-height:1.55;font-weight:550}
     .estimate-card{background:var(--surface)}
     .estimate-card>.section-head{margin-bottom:16px}
     .runtime-advice{margin:0 0 22px;padding:12px 16px;background:var(--warning-soft);border:1px solid #d9c797;border-radius:6px}
@@ -146,6 +147,7 @@
     .guide-detail a{color:var(--accent);text-decoration:underline;text-underline-offset:.15em}
     #helpDialog .help-build{margin-top:10px}
     @media(max-width:830px){
+      .app-overview{max-width:640px;margin-inline:auto}
       .main{padding-top:20px}.workspace{grid-template-columns:minmax(0,1fr);gap:14px;max-width:640px;margin:auto}
       .section-head,.estimate-card>.section-head{margin-bottom:12px}
       .monitor{max-height:370px}
@@ -155,7 +157,7 @@
       .version-badge{font-size:10px}.header-actions{gap:5px}.header-btn{min-width:40px;min-height:40px}
       .main{padding:16px 12px calc(104px + env(safe-area-inset-bottom))}.workspace{gap:12px}
       .media-column,.output-column{padding:14px;border-radius:14px}
-      .privacy-chip{font-size:11px}.app-intro{margin:0 0 12px;font-size:15px}.section-head h2{font-size:17px}
+      .privacy-chip{font-size:11px}.app-overview{margin-bottom:12px}.app-intro{font-size:15px}.section-head h2{font-size:17px}
       .drop-zone{min-height:145px;padding:16px 12px}.drop-icon{width:42px;height:42px;margin-bottom:3px;border-radius:12px}
       .file-cta{font-size:16px}.drop-hint{font-size:12px}
       .size-presets button[data-size]{min-height:40px}.size-input input{height:46px}.field{gap:4px}.target-field{margin-bottom:12px}
@@ -195,7 +197,7 @@
   <path d="M44 50v7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
   <path d="M38 57h12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
 </svg></div>
-        <div class="brand-copy"><h1><span data-i18n="appName">ローカル動画圧縮</span><span class="version-badge" id="versionBadge">v1.3.2</span></h1><div class="privacy-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6z"/><path d="m9 12 2 2 4-5"/></svg><span data-i18n="privacyShort">完全ローカル処理</span></div></div>
+        <div class="brand-copy"><h1><span data-i18n="appName">ローカル動画圧縮</span><span class="version-badge" id="versionBadge"></span></h1></div>
       </div>
       <div class="header-actions">
         <button class="header-btn language-button" id="languageButton" type="button" aria-label="英語に切り替え" title="英語に切り替え"><span id="languageLabel">EN</span></button>
@@ -205,7 +207,10 @@
   </header>
 
   <main class="main">
-    <p class="app-intro" data-i18n="appTagline">動画を小さくして、MP4やWebMで保存できます。</p>
+    <div class="app-overview">
+      <p class="app-intro" data-i18n="appTagline">動画を小さくして、MP4やWebMで保存できます。</p>
+      <div class="privacy-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6z"/><path d="m9 12 2 2 4-5"/></svg><span data-i18n="privacyShort">完全ローカル処理</span></div>
+    </div>
 
     <div class="runtime-advice" id="runtimeAdvice" hidden><p id="runtimeNotice" class="engine-note" role="status"></p><a id="portableLink" href="../" data-i18n="openPortable" hidden>標準版で開く</a></div>
     <div class="workspace">
@@ -296,7 +301,7 @@
     <footer class="footer"><span><span id="footerName" data-i18n="appName">ローカル動画圧縮</span> · GPL-3.0-or-later · <span data-i18n="footerPrivacy">動画の圧縮はブラウザー内で完結</span></span></footer>
   </main>
 
-  <nav class="mobile-bar" id="mobileBar" aria-label="Mobile actions">
+  <nav class="mobile-bar" id="mobileBar" aria-label="モバイル操作">
     <button class="mobile-action" id="mobileFileButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m9 9 6 3-6 3V9Z"/></svg><span data-i18n="mobileVideo">動画</span></button>
     <button class="mobile-action" id="mobileSettingsButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="mobileSettings">設定</span></button>
     <button class="mobile-action" id="mobileEstimateButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span data-i18n="mobileEstimate">見積</span></button>
@@ -396,6 +401,7 @@
 
     Object.assign(I18N.ja,{
       previewHeading:'プレビュー',sourceViewLabel:'元動画',resultViewLabel:'圧縮後',chooseVideo:'動画を選ぶ',dropHint:'または、ここにドロップ',
+      close:'閉じる',mobileActions:'モバイル操作',
       exportHeading:'書き出し',fineSettings:'詳細設定',renameResult:'名前を変更',targetLabel:'目標ファイルサイズ',sizePlaceholder:'指定なし',clearTarget:'解除',
       codec:'出力形式',codecH264:'MP4（H.264）',codecVp9:'WebM（VP9）',estimatedSize:'圧縮後の目安',streamDetails:'動画の詳細',
       targetOptional:'空欄なら、動画に合わせて自動で設定します。',targetActive:'実際の容量は圧縮後に確認できます。',targetWaiting:'動画の長さを読み取ると計算できます。',
@@ -404,6 +410,7 @@
     });
     Object.assign(I18N.en,{
       previewHeading:'Preview',sourceViewLabel:'Original',resultViewLabel:'Compressed',chooseVideo:'Choose video',dropHint:'or drop it here',
+      close:'Close',mobileActions:'Mobile actions',
       exportHeading:'Export',fineSettings:'Advanced settings',targetLabel:'Target file size',sizePlaceholder:'No limit',clearTarget:'Clear',
       codec:'Output format',codecH264:'MP4 (H.264)',codecVp9:'WebM (VP9)',estimatedSize:'Estimated size',streamDetails:'Video details',
       targetOptional:'Leave blank to use the recommended bitrate.',targetActive:'The final size is shown after compression.',targetWaiting:'The bitrate can be calculated once the duration is available.',
@@ -527,6 +534,11 @@
     function scrollMobile(target,button){setMobileActive(button);const header=document.querySelector('.app-header'),offset=(header?.getBoundingClientRect().height||0)+12,top=Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset);window.scrollTo({top,behavior:'smooth'});}
     const round50=value=>Math.max(250,Math.round(value/50)*50);
     function applyLanguage(){document.getElementById('runtimeNotice').textContent=runtimeAllowed()?t(RUNTIME_VARIANT==='multi-thread'?'runtimeMt':'runtimeSt'):t('runtimeBlocked');els.portableLink.hidden=runtimeAllowed();
+      if(state.processing)els.progressTitle.textContent=t('compressing');
+      for(const button of [els.helpCloseButton,els.settingInfoCloseButton,els.resetConfirmCloseButton]){
+        button.setAttribute('aria-label',t('close'));
+      }
+      els.mobileBar.setAttribute('aria-label',t('mobileActions'));
       els.runtimeAdvice.hidden=runtimeAllowed();
       els.runtimeInfo.textContent=t(RUNTIME_VARIANT==='multi-thread'?'runtimeMt':'runtimeSt');
       els.targetSizeInput.placeholder=t('sizePlaceholder');
@@ -651,10 +663,11 @@
       const generation=++state.fileGeneration;
       const snapshotPromise=snapshotSmallInput(file);
       const operation=beginOperation(file,generation);releaseSource();releaseOutput();resetProgress();
+      if(state.file&&!state.userChangedFps)els.fpsSelect.value='original';
       state.file=file;state.inputBytes=null;state.compressReady=false;state.inspectionSkipped=false;state.source={duration:NaN,width:0,height:0,bitrate:NaN,fps:NaN,rotation:0,bitrateMeasured:false,hasAudio:null};state.inspecting=false;state.userChangedBitrate=false;
       state.userChangedResolution=false;state.userChangedFps=false;
       document.body.classList.add('has-file');document.body.classList.remove('has-output');
-      state.sourceUrl=URL.createObjectURL(file);els.sourcePreview.src=state.sourceUrl;els.fileName.textContent=file.name;els.outputNameInput.value=defaultOutputBaseName(file.name);updateOutputExtension();els.dropZone.hidden=true;els.filePanel.classList.add('is-visible');syncActions();setMobileActive(els.mobileFileButton);updateFileInfo();
+      state.sourceUrl=URL.createObjectURL(file);els.sourcePreview.src=state.sourceUrl;els.fileName.textContent=file.name;els.outputNameInput.value=defaultOutputBaseName(file.name);updateOutputExtension();els.dropZone.hidden=true;els.filePanel.classList.add('is-visible');updateEstimate();setMobileActive(els.mobileFileButton);updateFileInfo();
       await new Promise(resolve=>{
         let finished=false;
         const cleanup=()=>{clearTimeout(timeout);els.sourcePreview.removeEventListener('loadedmetadata',ok);els.sourcePreview.removeEventListener('error',bad);operation.cleanups.delete(done);};
@@ -905,7 +918,16 @@
       els.helpDialog.showModal();
       els.helpDialog.querySelector('.help-body').scrollTop=0;
     });els.helpCloseButton.addEventListener('click',()=>els.helpDialog.close());els.helpDialog.addEventListener('click',event=>{if(event.target===els.helpDialog)els.helpDialog.close();});document.querySelectorAll('[data-setting-info]').forEach(button=>button.addEventListener('click',()=>showSettingInfo(button.dataset.settingInfo)));els.settingInfoCloseButton.addEventListener('click',()=>els.settingInfoDialog.close());els.settingInfoDialog.addEventListener('click',event=>{if(event.target===els.settingInfoDialog)els.settingInfoDialog.close();});els.resetConfirmCloseButton.addEventListener('click',()=>els.resetConfirmDialog.close());els.resetConfirmCancelButton.addEventListener('click',()=>els.resetConfirmDialog.close());els.resetConfirmDialog.addEventListener('click',event=>{if(event.target===els.resetConfirmDialog)els.resetConfirmDialog.close();});els.resetConfirmButton.addEventListener('click',()=>{els.resetConfirmDialog.close();clearFile();window.scrollTo({top:0,behavior:'smooth'});els.fileInput.click();});
-    els.fileInput.addEventListener('change',event=>selectFile(event.target.files?.[0]));const fileFallbackButton=document.getElementById('fileFallbackButton'),fileFallbackInput=document.getElementById('fileFallbackInput');fileFallbackButton?.addEventListener('click',()=>fileFallbackInput?.click());fileFallbackInput?.addEventListener('change',event=>{selectFile(event.target.files?.[0]);event.target.value='';});els.changeFileButton.addEventListener('click',()=>els.fileInput.click());els.clearFileButton.addEventListener('click',clearFile);['dragenter','dragover'].forEach(type=>els.dropZone.addEventListener(type,event=>{event.preventDefault();els.dropZone.classList.add('is-dragging');}));['dragleave','drop'].forEach(type=>els.dropZone.addEventListener(type,event=>{event.preventDefault();els.dropZone.classList.remove('is-dragging');}));els.dropZone.addEventListener('drop',event=>selectFile(event.dataTransfer?.files?.[0]));
+    function chooseInputFile(event){
+      const file=event.target.files?.[0];
+      event.target.value='';
+      selectFile(file);
+    }
+    els.fileInput.addEventListener('change',chooseInputFile);
+    const fileFallbackButton=document.getElementById('fileFallbackButton'),fileFallbackInput=document.getElementById('fileFallbackInput');
+    fileFallbackButton?.addEventListener('click',()=>fileFallbackInput?.click());
+    fileFallbackInput?.addEventListener('change',chooseInputFile);
+    els.changeFileButton.addEventListener('click',()=>els.fileInput.click());els.clearFileButton.addEventListener('click',clearFile);['dragenter','dragover'].forEach(type=>els.dropZone.addEventListener(type,event=>{event.preventDefault();els.dropZone.classList.add('is-dragging');}));['dragleave','drop'].forEach(type=>els.dropZone.addEventListener(type,event=>{event.preventDefault();els.dropZone.classList.remove('is-dragging');}));els.dropZone.addEventListener('drop',event=>selectFile(event.dataTransfer?.files?.[0]));
     els.bitrateRange.addEventListener('input',()=>setBitrate(els.bitrateRange.value,true));els.bitrateInput.addEventListener('change',()=>setBitrate(els.bitrateInput.value,true));els.recommendButton.addEventListener('click',()=>{state.userChangedBitrate=false;updateBitrateLimits(false);});els.codecSelect.addEventListener('change',()=>{updateCodecHint();updateOutputExtension();if(!state.userChangedBitrate)updateBitrateLimits(false);else updateBitrateLimits(true,true);updateEstimate();});els.outputNameInput.addEventListener('blur',outputBaseName);els.resolutionSelect.addEventListener('change',()=>{state.userChangedResolution=true;updateBitrateLimits(true);updateEstimate();});els.fpsSelect.addEventListener('change',()=>{state.userChangedFps=true;updateBitrateLimits(true);updateEstimate();});[els.removeAudio,els.audioBitrateSelect].forEach(el=>el.addEventListener('change',()=>{updateBitrateLimits(true);updateEstimate();}));els.mobileFileButton.addEventListener('click',()=>scrollMobile(els.fileCard,els.mobileFileButton));els.mobileSettingsButton.addEventListener('click',openSettings);els.mobileEstimateButton.addEventListener('click',()=>scrollMobile(els.estimateCard,els.mobileEstimateButton));els.mobileCompressButton.addEventListener('click',()=>state.outputFile?download():compress());els.compressButton.addEventListener('click',compress);els.cancelButton.addEventListener('click',cancel);els.downloadButton.addEventListener('click',()=>download(false));els.shareButton.addEventListener('click',share);els.resetButton.addEventListener('click',()=>els.resetConfirmDialog.showModal());window.addEventListener('beforeunload',()=>{retireOperation();releaseSource();releaseOutput();});
     const version=APP_CONFIG.version||BUILD_MANIFEST.app?.version||'';els.versionBadge.textContent=`v${version}`;els.versionText.textContent=`${APP_CONFIG.name||'Local Video Compressor'} v${version}`;const ffmpegDependency=BUILD_MANIFEST.dependencies?.find(item=>item.id==='ffmpeg-wasm-builder');if(ffmpegDependency){els.ffmpegVersionText.textContent=`FFmpeg WASM Builder v${ffmpegDependency.version||''}`;if(ffmpegDependency.correspondingSourceUrl)els.ffmpegSourceLink.href=ffmpegDependency.correspondingSourceUrl;else els.ffmpegSourceLink.hidden=true;}else{els.ffmpegVersionText.textContent='';els.ffmpegSourceLink.hidden=true;}applyLanguage();updateOutputExtension();syncActions();updateBitrateLimits(false);updateEstimate();showPreview(false);setMobileActive(els.mobileFileButton);
   })();
