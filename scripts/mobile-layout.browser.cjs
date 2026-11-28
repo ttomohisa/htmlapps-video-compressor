@@ -47,14 +47,20 @@ async function main(){
     if(await page.locator('html').getAttribute('lang')!==language)await page.locator('#languageButton').click();
     if(file===cfg.file&&language==='ja'&&width===320)await checkSizeToSave(page);
     const badge=page.locator('[data-i18n="'+cfg.badge+'"]');assert.equal((await badge.textContent()).trim(),language==='ja'?'完全ローカル処理':'Fully local processing');
-    if(await badge.isVisible())await bounds(badge,width,height,label,false);
-    const overview=page.locator('.app-overview');
-    const overviewBox=await overview.boundingBox();
-    const badgeBox=await overview.locator('.privacy-chip').boundingBox();
-    const introBox=await overview.locator('.app-intro').boundingBox();
-    assert.ok(Math.abs(badgeBox.x+badgeBox.width-overviewBox.x-overviewBox.width)<2,label+': privacy indicator aligns with the right edge');
-    assert.ok(introBox.x+introBox.width<=badgeBox.x+1 || introBox.y+introBox.height<=badgeBox.y+1,label+': introduction and indicator do not overlap');
-    if(width>=830)assert.ok(badgeBox.y<introBox.y+introBox.height,label+': desktop indicator shares the introduction row');
+    const badgeBreakpoint=600;
+    const chip=page.locator('.app-overview .privacy-chip');
+    assert.equal(await chip.isVisible(),width>badgeBreakpoint,label+': privacy indicator visibility');
+    if(width>badgeBreakpoint){
+     await bounds(badge,width,height,label,false);
+     const overviewBox=await page.locator('.app-overview').boundingBox();
+     const badgeBox=await chip.boundingBox();
+     const introBox=await page.locator('.app-overview .app-intro').boundingBox();
+     assert.ok(Math.abs(badgeBox.x+badgeBox.width-overviewBox.x-overviewBox.width)<2,label+': privacy indicator aligns with the right edge');
+     assert.ok(introBox.x+introBox.width<=badgeBox.x+1 || introBox.y+introBox.height<=badgeBox.y+1,label+': introduction and indicator do not overlap');
+     if(width>=830)assert.ok(badgeBox.y<introBox.y+introBox.height,label+': desktop indicator shares the introduction row');
+     const design=await chip.evaluate(el=>{const cs=getComputedStyle(el),svg=getComputedStyle(el.querySelector('svg'));return {color:cs.color,gap:cs.columnGap,fontSize:cs.fontSize,fontWeight:cs.fontWeight,iconColor:svg.color,iconWidth:svg.width,iconHeight:svg.height};});
+     assert.deepEqual(design,{color:'rgb(22, 98, 79)',gap:'7px',fontSize:'12px',fontWeight:'500',iconColor:'rgb(22, 98, 79)',iconWidth:'15px',iconHeight:'15px'},label+': privacy indicator design');
+    }
     assert.equal(await page.locator(cfg.footer).isVisible(),width>cfg.bp,label+': informational footer');
     if(cfg.slug==='temporary-links'){
      await page.locator('#urlInput').fill('https://example.com/synthetic');await page.locator('#noteInput').fill('Synthetic layout check');await page.locator('#addButton').click();assert.match(await page.locator('#list').textContent(),/Synthetic layout check/);assert.equal(await page.locator('#addButton').isEnabled(),true);
@@ -66,7 +72,7 @@ async function main(){
       else{assert.equal(await page.locator('#mobileCompressButton').isDisabled(),!await page.locator('#resultCard').isVisible());await page.locator('#mobileSettingsButton').click();await page.locator('#mobileFileButton').click();}
      }
     }
-    for(const w of [cfg.bp+1,cfg.bp,width]){await page.setViewportSize({width:w,height});assert.equal(await page.locator(cfg.footer).isVisible(),w>cfg.bp,label+': footer resize');}
+    for(const w of [601,600,cfg.bp+1,cfg.bp,width]){await page.setViewportSize({width:w,height});assert.equal(await page.locator(cfg.footer).isVisible(),w>cfg.bp,label+': footer resize');assert.equal(await chip.isVisible(),w>badgeBreakpoint,label+': privacy indicator resize');}
     await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': page width');
     if(cfg.nav&&width<=cfg.bp)await bounds(page.locator(cfg.nav),width,height,label);
