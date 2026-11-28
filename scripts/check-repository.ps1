@@ -72,8 +72,7 @@ foreach ($byte in [System.IO.File]::ReadAllBytes($selfExtractBuilderPath)) {
 $app = Get-Content -Raw -Encoding UTF8 (Join-Path $Root "app.config.json") | ConvertFrom-Json
 if ([string]::IsNullOrWhiteSpace([string]$app.name)) { throw "app.config.json: name is required" }
 if ([string]::IsNullOrWhiteSpace([string]$app.slug)) { throw "app.config.json: slug is required" }
-if ([string]::IsNullOrWhiteSpace([string]$app.version)) { throw "app.config.json: version is required" }
-if ([string]$app.version -ne "1.3.7") { throw "app.config.json: expected release version 1.3.7" }
+if ([string]$app.version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw "app.config.json: expected release version MAJOR.MINOR.PATCH" }
 
 $templateText = [System.IO.File]::ReadAllText((Join-Path $Root "src\index.template.html"), [System.Text.Encoding]::UTF8)
 foreach ($requiredMarker in @('id="outputNameInput"', 'id="mobileBar"', 'dialog[open]{display:flex;flex-direction:column}')) {
@@ -145,8 +144,8 @@ $mtResolved = @($mtManifest.dependencies | Where-Object { [string]$_.id -eq "ffm
 if ($mtResolved.Count -ne 1 -or [string]$mtResolved[0].version -ne [string]$ffmpegDependency[0].version) { throw "MT Builder version does not match pin." }
 if ([string]$mtResolved[0].archiveSha256 -notmatch '^[0-9a-f]{64}$' -or [string]$mtResolved[0].sourceSha256 -notmatch '^[0-9a-f]{64}$') { throw "MT release/source checksums missing." }
 if ([string]$mtResolved[0].releaseAsset -notmatch '-multi-thread-' -or [string]$resolved[0].releaseAsset -notmatch '-single-thread-') { throw "ST/MT assets mismatched." }
-& $node.Source --test (Join-Path $Root "tests\icon-brand.test.cjs")
-if ($LASTEXITCODE -ne 0) { throw "Icon/brand regression checks failed." }
+& $node.Source --test (Join-Path $Root "tests\icon-brand.test.cjs") (Join-Path $Root "tests\help-copy.test.cjs") (Join-Path $Root "tests\mobile-footer.test.cjs")
+if ($LASTEXITCODE -ne 0) { throw "Brand, help or footer regression checks failed." }
 & (Join-Path $Root "scripts\prepare-pages.ps1")
 & $node.Source --test (Join-Path $Root "tests\pages-deployment.test.cjs")
 if ($LASTEXITCODE -ne 0) { throw "GitHub Pages ST/MT staging regression checks failed." }

@@ -6,7 +6,8 @@ This application embeds build artifacts from:
 
 - Project: `ttomohisa/htmlapps-ffmpeg-wasm-builder`
 - Builder release: `v1.10.3`
-- Binary release asset: `ffmpeg-wasm-video-compressor-v1.10.3.zip`
+- Single-thread binary release asset: `ffmpeg-wasm-video-compressor-single-thread-v1.10.3.zip`
+- Multi-thread binary release asset: `ffmpeg-wasm-video-compressor-multi-thread-v1.10.3.zip`
 - Corresponding-source asset: `ffmpeg-wasm-sources-v1.10.3.tar.gz`
 - Embedded files: `ffmpeg.js`, `ffmpeg.wasm`
 - Generated video-compressor core license: GPL-2.0-or-later
@@ -23,9 +24,9 @@ The Builder's own scripts/runtime are MIT-licensed, but that does not relicense 
 
 ## Build-time verification and source availability
 
-`build-standalone.ps1` downloads `SHA256SUMS.txt` and the pinned binary release asset from the same Builder release. It verifies the binary ZIP SHA-256 before embedding any files.
+`build-standalone.ps1` downloads `SHA256SUMS.txt` and both binary ZIPs from the pinned [Builder release](https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/tag/v1.10.3). It verifies each binary ZIP against its SHA-256 entry before embedding files and records the published SHA-256 for the common corresponding-source archive.
 
-`dist/dependency-manifest.json` records the resolved Builder version/tag, binary asset, binary archive SHA-256, corresponding-source archive SHA-256, embedded file hashes, Release URL, and corresponding-source URL.
+`dist/dependency-manifest.json` (ST) and `dist/dependency-manifest.mt.json` (MT) each record the threading mode, Builder version/tag, binary asset and SHA-256, corresponding-source asset and SHA-256, embedded file hashes, release URL, and corresponding-source URL.
 
 The generated app's Help dialog also reads this build manifest and exposes the exact Builder version and corresponding-source link used by that build.
 

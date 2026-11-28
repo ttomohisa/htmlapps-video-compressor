@@ -8,7 +8,7 @@
 
 A single-HTML video compressor that keeps processing inside the browser. It can output **H.264 / AAC MP4** for broad compatibility or **VP9 / Opus WebM** when smaller files are preferred. The engine is the compact FFmpeg 9 WebAssembly build produced by [`htmlapps-ffmpeg-wasm-builder`](https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder), with a portable single-thread variant and an explicitly isolated multi-thread variant.
 
-![Application preview](docs/preview.png)
+![Application preview](assets/screenshot-en.png)
 
 ## 🚀 Live demo
 
@@ -17,7 +17,7 @@ A single-HTML video compressor that keeps processing inside the browser. It can 
 
 The Multi-thread demo may reload once on first use to enable cross-origin isolation. Only the GitHub Pages `/mt/` entry loads a same-origin Service Worker helper.
 
-> **CSP note:** `script-src` includes the narrow `'wasm-unsafe-eval'` permission required for WebAssembly. The broader JavaScript `'unsafe-eval'` token is not enabled, and `connect-src 'none'` blocks runtime network access.
+> The app uses `'wasm-unsafe-eval'` to compile its embedded WebAssembly and `connect-src 'none'` to block outgoing connections such as fetch or WebSocket. The Pages MT helper loads under a separate, same-origin script permission.
 
 ## Features
 
@@ -29,9 +29,10 @@ The Multi-thread demo may reload once on first use to enable cross-origin isolat
 - Output frame rate, encoding speed, and audio bitrate controls
 - Optional audio removal
 - Estimated output size based on the selected output bitrate and duration
-- Small videos (up to 32 MiB) are read once after selection and supplied through MEMFS, avoiding later FileReaderSync permission failures
-- Larger videos keep WORKERFS input so they are not copied wholesale into MEMFS before processing
+- The app tries to read videos up to 32 MiB into memory at selection time for use with MEMFS. For larger videos or if that read fails, it uses WORKERFS to read the local file as needed.
 - Compression can start before the video-bitrate inspection completes; the current settings are used and inspection is stopped safely
+- Choose 10, 25 or 50 MB in the export panel, or enter a custom target size in MB, to set the video bitrate from duration and audio allocation. The result shows how far the actual file is above or below the limit.
+- Preview and save the last successful result even after a failed or cancelled retry. The mobile primary action switches to Save once a result is ready.
 - Progress, processing log, and cancellation
 - Preview, save, and share output
 - Editable next-run output file name with automatic `.mp4` / `.webm` extension handling
@@ -43,7 +44,7 @@ The Multi-thread demo may reload once on first use to enable cross-origin isolat
 
 ## FFmpeg WASM dependency
 
-The repository does not commit the large generated WASM binary. `dependencies.json` contains a **single pinned FFmpeg WASM Builder version**. During the build, the matching GitHub Release is downloaded and verified against its `SHA256SUMS.txt`, then `ffmpeg.js` and `ffmpeg.wasm` are embedded into the standalone HTML.
+The two standalone HTML files in the repository already contain their engines. For a rebuild, `dependencies.json` pins one FFmpeg WASM Builder version. The build downloads the single-thread and multi-thread ZIPs from that release, verifies each against `SHA256SUMS.txt`, and embeds its `ffmpeg.js` and `ffmpeg.wasm` in the matching HTML.
 
 Current pin:
 
@@ -67,11 +68,16 @@ The build creates:
 dist/
 ├─ index.html
 ├─ index.self-extract.html
+├─ index.mt.html
+├─ index.mt.self-extract.html
 ├─ dependency-manifest.json
+├─ dependency-manifest.mt.json
 ├─ self-extract-manifest.json
+├─ self-extract-manifest.mt.json
 └─ .nojekyll
 
-video-compressor.html   # copy of dist/index.html
+video-compressor.html      # copy of dist/index.html
+video-compressor.mt.html   # copy of dist/index.mt.html
 ```
 
 Generate only the readable build with:
@@ -86,7 +92,7 @@ Force a fresh verified Release download with:
 .\build-standalone.ps1 -ForceDownload
 ```
 
-To test a Builder change before publishing a Release, build the Builder's `video-compressor` profile first, then point the app directly at that output:
+To test a local Builder change, build its `video-compressor` profile for both threading modes and point the app at the parent directory containing `single-thread` and `multi-thread`:
 
 ```text
 build-with-local-ffmpeg.bat ..\htmlapps-ffmpeg-wasm-builder\dist\video-compressor
@@ -109,9 +115,9 @@ The script updates `dependencies.json`, downloads the matching Release, verifies
 1. Choose or drop a video.
 2. Once basic file information is ready, you can compress immediately. Source bitrate inspection continues separately, and the recommended output bitrate may update when it finishes.
 3. Choose **H.264 / MP4** or **VP9 / WebM**.
-4. Adjust resolution, bitrate, frame rate, encoding speed, audio settings, and the output file name when needed.
-5. Select **Compress with these settings**. On mobile, the bottom **Compress** action is also available. If inspection is still running, the app cancels inspection and encodes with your currently displayed settings.
-6. Preview, save, or share the generated MP4/WebM file.
+4. For an attachment limit, select 10, 25 or 50 MB under **Target file size**, or enter a custom limit. The app budgets the video bitrate for that size. Clear the target to set the bitrate yourself. **Advanced settings** also lets you change resolution, frame rate, speed, audio, and the output name.
+5. Select **Compress video**, or **Compress** in the mobile bar. If inspection is still running, compression uses the currently displayed settings.
+6. Switch between **Original** and **Compressed** to compare the previews. The result shows its actual size and the difference from any target. Select **Save** or **Share**. To try other settings on the same video, select **Edit settings** and **Compress again**.
 
 H.264 remains the default because it is generally faster to encode and broadly compatible. VP9 is intended for cases where a smaller file is worth longer browser-side encoding time.
 
@@ -122,7 +128,7 @@ H.264 remains the default because it is generally faster to encode and broadly c
 - Input and output video data are not persisted.
 - `ffmpeg.js` and `ffmpeg.wasm` are embedded into one HTML file.
 - FFmpeg runs in a dedicated Worker.
-- Source videos up to 32 MiB are captured once into temporary memory and copied to the FFmpeg Worker via MEMFS; larger videos use WORKERFS to avoid a full input copy. Nothing is uploaded or persisted.
+- Input bytes read at selection time stay in temporary memory. The app releases them when the source is removed or replaced.
 - WASM bytes are instantiated directly through `instantiateWasm`, avoiding runtime URL resolution under `file://`.
 - Generated core JavaScript and the app Worker code share one Blob; no nested `importScripts()` is used.
 - ST requires neither SharedArrayBuffer nor COOP/COEP. MT requires all three and reports a clear error on unsupported hosts.
@@ -147,6 +153,12 @@ Key files:
 powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 ```
 
+## App releases
+
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.0.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.0.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+
+To release, bump `version` in `app.config.json` (for this release, `1.3.7` to `1.4.0`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.0`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+
 ## License
 
 This application repository is **GPL-3.0-or-later**. The generated FFmpeg/x264/libvpx/Opus WebAssembly core from `htmlapps-ffmpeg-wasm-builder` is distributed under **GPL-2.0-or-later** because the profile links GPL x264. libvpx and Opus retain their own upstream notices and patent grants inside the Builder release bundle.
@@ -155,7 +167,7 @@ The generated app also exposes the Builder version and corresponding-source link
 
 ## Source lifecycle regression checks
 
-Install Node.js 22 or newer in addition to PowerShell. Run `node scripts/test-source-lifecycle.cjs` for the source checks, or pass an HTML path to check a readable standalone build. `scripts/check-repository.ps1` checks the source and checked-in root HTML before building, then checks the generated standalone HTML and root parity. Rebuild with `build-standalone.ps1` after changing the template.
+Install Node.js 22 or newer in addition to PowerShell. Run `node scripts/test-source-lifecycle.cjs` for the source checks, or pass an HTML path to check a readable standalone build. `scripts/check-repository.ps1` tests the template, builds both editions, tests the generated HTML, and compares each readable build with its root copy. Rebuild with `build-standalone.ps1` after changing the template.
 
 The tests execute the actual inline app with controlled DOM/media events, Worker messages, timers and embedded-core preparation. Tiny fictional file metadata and output bytes cover selection replacement/removal, stale callbacks, cancel/retry, resource disposal, H.264/VP9 arguments and output naming. They do not decode video, instantiate WASM, or replace the manual browser, real-video, offline, save/share and mobile checks in `VERIFY_OFFLINE.md`.
 
