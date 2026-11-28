@@ -13,7 +13,7 @@
 - The Help icon must render its question-mark dot reliably at all supported sizes.
 - Help content must remain fully scrollable without clipping on desktop or mobile.
 - Users can edit the output base file name; `.mp4` / `.webm` is appended from the selected codec.
-- Mobile uses a fixed bottom action bar for Video / Size / Settings / Compress, while estimate details remain normal scroll content.
+- Mobile uses a fixed bottom action bar for Video / Settings / Estimate / Compress, while estimate details remain normal scroll content.
 
 ## Product goal
 Provide a simple, fully self-contained browser video compressor. A non-expert should be able to choose a local video, accept sensible initial settings, choose a compatible or higher-compression output, compress it, preview the result, and save/share it without uploading the video.
@@ -82,7 +82,7 @@ The target field accepts a custom decimal MB value or a 10, 25 or 50 MB shortcut
 - Video content is never stored in localStorage/IndexedDB; only UI language preference may persist.
 
 ## Mobile UX
-Place the preview above the size and export controls on narrow screens. Keep advanced options in a disclosure. Keep the safe-area-aware bottom action bar with Video / Size / Settings / Compress actions, compact file/result cards, large touch targets, and bottom-sheet dialogs. Estimate details remain in normal document flow so the fixed bar never covers them.
+Place the preview above the size and export controls on narrow screens. Keep advanced options in a disclosure. Keep the safe-area-aware bottom action bar with Video / Settings / Estimate / Compress actions, compact file/result cards, large touch targets, and bottom-sheet dialogs. Estimate details remain in normal document flow so the fixed bar never covers them.
 
 ## Acceptance criteria
 - `scripts/check-source.ps1` passes.
@@ -98,7 +98,7 @@ Place the preview above the size and export controls on narrow screens. Keep adv
 
 ## Smartphone navigation
 
-- The fixed bottom bar is visible from the initial empty state and provides Video, Size, Settings, and Compress actions.
+- The fixed bottom bar is visible from the initial empty state and provides Video, Settings, Estimate, and Compress actions.
 - Compress remains disabled until initial source information/input preparation is ready, but must not wait for video-bitrate inspection to complete. The other actions may navigate to their sections at any time.
 - Mobile navigation must stop with the target card border visible below the sticky header.
 - The estimate card keeps its own compression action. Once an output exists, the fixed primary action saves it. The result card links back to settings for a new encode.
@@ -113,4 +113,4 @@ See [ST / MT distribution](docs/MULTITHREAD.md). Maintain separate artifacts, ex
 
 ## Smartphone footer and build information
 
-Hide only the informational main footer at the existing 640 px bottom-action-bar breakpoint. Preserve the fixed Video / Size / Settings / Compress bar and its bottom clearance. Keep the populated app version span at the end of Help after the existing licensing and corresponding-source notes, in quiet text; the header version, local-processing badge, dependency pins, ST/MT behavior and processing controls stay unchanged.
+Hide only the informational main footer at the existing 640 px bottom-action-bar breakpoint. Preserve the fixed Video / Settings / Estimate / Compress bar and its bottom clearance. Keep the populated app version span at the end of Help after the existing licensing and corresponding-source notes, in quiet text; the header version, local-processing badge, dependency pins, ST/MT behavior and processing controls stay unchanged.

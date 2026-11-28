@@ -41,7 +41,7 @@ The Multi-thread demo may reload once on first use to enable cross-origin isolat
 - Japanese and English UI
 - No media upload or runtime media-data network access (GitHub Pages /mt/ loads a same-origin isolation helper during startup)
 - Responsive desktop/mobile UI
-- Mobile bottom action bar for Video, Size, Settings, and Compress
+- Mobile bottom action bar for Video, Settings, Estimate, and Compress
 
 ## FFmpeg WASM dependency
 
