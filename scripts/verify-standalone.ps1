@@ -33,7 +33,7 @@ if ($content -notmatch 'H\.264\s*/\s*MP4') { $errors.Add("H.264 / MP4 output UI 
 if ($content -notmatch 'id="outputNameInput"') { $errors.Add("Editable output filename control was not found.") }
 if ($content -notmatch 'id="mobileBar"') { $errors.Add("Mobile bottom action bar was not found.") }
 if ($content -notmatch 'dialog\[open\]\{display:flex;flex-direction:column\}') { $errors.Add("Scrollable Help dialog flex layout was not found.") }
-if ($content -notmatch 'cx="12"\s+cy="17"\s+r="1\.15"') { $errors.Add("Reliable Help question-mark dot was not found.") }
+if ($content -notmatch 'id="helpButton"[^>]*data-bk-action="help"[^>]*>\s*<svg[^>]*stroke-linecap="round"[^>]*>[^<]*<circle cx="12" cy="12" r="9"/><path [^>]+/><path d="M12 17h\.01"/>') { $errors.Add("Header Help icon must include a round-capped question-mark dot.") }
 
 if ($errors.Count -gt 0) {
   $errors | ForEach-Object { Write-Error $_ }

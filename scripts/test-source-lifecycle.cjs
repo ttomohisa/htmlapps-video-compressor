@@ -485,8 +485,8 @@ test('header language action is localized and survives repeated round trips', ()
     assert.equal(e.el('languageLabel').textContent, ja ? 'EN' : 'JA');
     assert.equal(e.el('languageButton').getAttribute('aria-label'), ja ? '英語に切り替え' : 'Switch to Japanese');
     assert.equal(e.el('languageButton').title, ja ? '英語に切り替え' : 'Switch to Japanese');
-    assert.equal(e.el('helpButton').getAttribute('aria-label'), ja ? 'ヘルプ' : 'Help');
-    assert.equal(e.el('helpButton').title, ja ? 'ヘルプ' : 'Help');
+    assert.equal(e.el('helpButton').getAttribute('aria-label'), ja ? '使い方と注意事項' : 'How to use & notes');
+    assert.equal(e.el('helpButton').title, ja ? '使い方と注意事項' : 'How to use & notes');
     for (const id of ['helpCloseButton', 'settingInfoCloseButton', 'resetConfirmCloseButton']) {
       assert.equal(e.el(id).getAttribute('aria-label'), ja ? '閉じる' : 'Close', id);
     }

@@ -181,6 +181,57 @@
     @media(max-width:360px){.header-inner{gap:5px;padding-inline:10px}.brand{gap:5px}.version-badge{margin-left:3px}.header-actions{gap:0}.main{padding-inline:12px}.file-actions{gap:9px}}
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
     @media (max-width: 640px) { main > .footer { display: none; } }
+
+    /* Browser Kitty header controls. Keep the touch targets on both layouts. */
+    [data-bk-actions] {
+      --bk-control-color: #666963;
+      --bk-control-hover: #20211f;
+      justify-content: flex-end;
+      align-items: center;
+      column-gap: 16px;
+    }
+    [data-bk-actions] > button[data-bk-action] {
+      box-sizing: border-box;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--bk-control-color);
+      font: 750 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: normal;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    [data-bk-actions] > [data-bk-action="help"] svg {
+      display: block;
+      width: 20px;
+      height: 20px;
+    }
+    [data-bk-actions] > button[data-bk-action]:hover {
+      color: var(--bk-control-hover);
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-bk-actions] > button[data-bk-action]:active { transform: none; opacity: .65; }
+    [data-bk-actions] > button[data-bk-action]:focus:not(:focus-visible) { outline: none; }
+    [data-bk-actions] > button[data-bk-action]:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -3px;
+    }
+    @media (max-width: 680px), (pointer: coarse) {
+      [data-bk-actions] { column-gap: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -200,9 +251,9 @@
 </svg></div>
         <div class="brand-copy"><h1><span data-i18n="appName">ローカル動画圧縮</span><span class="version-badge" id="versionBadge"></span></h1></div>
       </div>
-      <div class="header-actions">
-        <button class="header-btn language-button" id="languageButton" type="button" aria-label="英語に切り替え" title="英語に切り替え"><span id="languageLabel">EN</span></button>
-        <button class="header-btn" id="helpButton" type="button" aria-label="ヘルプ" title="ヘルプ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.4 2.4 0 1 1 3.8 1.95c-.9.65-1.6 1.18-1.6 2.3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg></button>
+      <div class="header-actions" data-bk-actions>
+        <button class="header-btn language-button" id="languageButton" type="button" aria-label="英語に切り替え" title="英語に切り替え" data-bk-action="language"><span id="languageLabel">EN</span></button>
+        <button class="header-btn" id="helpButton" type="button" aria-label="使い方と注意事項" title="使い方と注意事項" data-bk-action="help" aria-haspopup="dialog" aria-controls="helpDialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.35 2.35 0 1 1 3.72 1.9c-.92.67-1.52 1.12-1.52 2.1"/><path d="M12 17h.01"/></svg></button>
       </div>
     </div>
   </header>
@@ -309,7 +360,7 @@
     <button class="mobile-action primary" id="mobileCompressButton" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path id="mobilePrimaryIcon" d="M4 7h16M7 4v6M17 4v6M6 13h12v7H6z M9 16h6"/></svg><span id="mobilePrimaryLabel" data-i18n="mobileCompress">圧縮</span></button>
   </nav>
 
-  <dialog id="helpDialog" aria-labelledby="helpTitle"><div class="help-head"><h2 id="helpTitle" data-i18n="helpTitle">使い方と注意事項</h2><button class="dialog-close" id="helpCloseButton" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></svg></button></div><div class="help-body">
+  <dialog id="helpDialog" aria-labelledby="helpTitle" data-bk-panel="help"><div class="help-head"><h2 id="helpTitle" data-i18n="helpTitle">使い方と注意事項</h2><button class="dialog-close" id="helpCloseButton" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></svg></button></div><div class="help-body">
     <p class="guide-intro" data-i18n="helpIntro">添付先の容量制限に合わせて、動画を圧縮して保存できます。元の動画はそのまま残ります。</p>
     <section class="guide-section">
       <h3 data-i18n="helpHowTitle">圧縮して保存する</h3>
@@ -436,7 +487,7 @@
     });
     Object.assign(I18N.en,{
       appTagline:'Make your video smaller and save it as an MP4 or WebM file.',
-      helpTitle:'Instructions and notes',
+      helpTitle:'How to use & notes',
       helpIntro:'Compress a video to fit an attachment limit and save a separate copy. Your original stays on your device.',
       helpHowTitle:'Compress and save',
       helpStep1:'Select “Choose video” or drop a video onto the dashed area.',
@@ -554,7 +605,7 @@
           els.portableLink.href=APP_CONFIG.standardVersionUrl||'../';
         }
       }
-      els.renameCloseButton.setAttribute('aria-label',t('cancel'));document.documentElement.lang=state.language;document.querySelectorAll('[data-i18n]').forEach(el=>{const value=t(el.dataset.i18n);if(value!==el.dataset.i18n)el.textContent=value;});els.languageLabel.textContent=state.language==='ja'?'EN':'JA';els.languageButton.setAttribute('aria-label',state.language==='ja'?'英語に切り替え':'Switch to Japanese');els.languageButton.title=els.languageButton.getAttribute('aria-label');els.helpButton.setAttribute('aria-label',t('help'));els.helpButton.title=t('help');document.querySelectorAll('[data-setting-info]').forEach(button=>button.setAttribute('aria-label',`${t(`info${button.dataset.settingInfo[0].toUpperCase()+button.dataset.settingInfo.slice(1)}Title`)}: ${t('help')}`));if(state.lastInfoKey&&els.settingInfoDialog.open)showSettingInfo(state.lastInfoKey);updateCodecHint();updateOutputExtension();updateBitrateLimits(true,true);updateEstimate();updateFileInfo();renderResultSavings();renderResultTarget();if(state.failureKey)renderFailure();}
+      els.renameCloseButton.setAttribute('aria-label',t('cancel'));document.documentElement.lang=state.language;document.querySelectorAll('[data-i18n]').forEach(el=>{const value=t(el.dataset.i18n);if(value!==el.dataset.i18n)el.textContent=value;});els.languageLabel.textContent=state.language==='ja'?'EN':'JA';els.languageButton.setAttribute('aria-label',state.language==='ja'?'英語に切り替え':'Switch to Japanese');els.languageButton.title=els.languageButton.getAttribute('aria-label');els.helpButton.setAttribute('aria-label',t('helpTitle'));els.helpButton.title=t('helpTitle');document.querySelectorAll('[data-setting-info]').forEach(button=>button.setAttribute('aria-label',`${t(`info${button.dataset.settingInfo[0].toUpperCase()+button.dataset.settingInfo.slice(1)}Title`)}: ${t('help')}`));if(state.lastInfoKey&&els.settingInfoDialog.open)showSettingInfo(state.lastInfoKey);updateCodecHint();updateOutputExtension();updateBitrateLimits(true,true);updateEstimate();updateFileInfo();renderResultSavings();renderResultTarget();if(state.failureKey)renderFailure();}
     function toast(message,type=''){const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=message;els.toastRegion.append(el);setTimeout(()=>el.remove(),4200);}
     function codecInfo(){return els.codecSelect.value==='vp9'?{id:'vp9',label:'WebM / VP9',ext:'webm',mime:'video/webm',audio:'Opus'}:{id:'h264',label:'MP4 / H.264',ext:'mp4',mime:'video/mp4',audio:'AAC'};}
     function targetDimensions(){if(!state.source.width||!state.source.height)return null;const limit=els.resolutionSelect.value==='original'?Math.max(state.source.width,state.source.height):Number(els.resolutionSelect.value);const longest=Math.max(state.source.width,state.source.height);const scale=Math.min(1,limit/longest);let width=Math.max(2,Math.round(state.source.width*scale/2)*2),height=Math.max(2,Math.round(state.source.height*scale/2)*2);return{width,height};}
