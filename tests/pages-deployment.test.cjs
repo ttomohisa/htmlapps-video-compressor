@@ -9,6 +9,17 @@ const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const bytes = relative => fs.readFileSync(path.join(root, relative));
+function withoutCredits(source) {
+  // Compare the credited text to the original. Only ignore the inert attribution blocks.
+  const file = read('THIRD_PARTY_NOTICES.md').replace(/\r/g, '').trim();
+  const decode = text => text.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const html = source.replace(/\r/g, '');
+  const raw = html.match(/<details class="bk-rights" data-bk-notices>[\s\S]*?<pre>([^<]*)<\/pre>/)[1];
+  assert.equal(decode(raw), file);
+  return html.replace('<pre>' + raw + '</pre>', '').replace(
+    '<summary>coi-serviceworker (MIT, Pages /mt/)</summary>', '');
+}
 
 test('the reviewed same-origin COI worker is pinned and carries its MIT notice', () => {
   const lock = JSON.parse(read('coi-serviceworker.lock.json'));
@@ -37,7 +48,7 @@ test('the GitHub Pages workflow publishes the staged site rather than raw dist',
 
 test('ST Pages root keeps the original self-contained ST HTML and all dist URLs', () => {
   assert.deepEqual(bytes('pages-dist/index.html'), bytes('dist/index.html'));
-  assert.doesNotMatch(read('pages-dist/index.html'), /coi-serviceworker\.js/);
+  assert.doesNotMatch(withoutCredits(read('pages-dist/index.html')), /coi-serviceworker\.js/);
   assert.match(read('pages-dist/index.html'), /connect-src 'none'/);
   const existingDist = fs.readdirSync(path.join(root, 'dist'), { withFileTypes: true })
     .filter(item => item.isFile()).map(item => item.name);
@@ -53,7 +64,7 @@ test('raw MT standalone remains untouched and does not install service workers',
   const raw = read('dist/index.mt.html');
   assert.match(raw, /worker-src blob:;/);
   assert.match(raw, /script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:;/);
-  assert.doesNotMatch(raw, /coi-serviceworker|window\.coi/);
+  assert.doesNotMatch(withoutCredits(raw), /coi-serviceworker|window\.coi/);
   assert.match(raw, /connect-src 'none'/);
 });
 

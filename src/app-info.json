@@ -1,0 +1,69 @@
+{
+  "license": "GPL-3.0-or-later",
+  "licenseHeading": "GNU GENERAL PUBLIC LICENSE",
+  "copyright": "",
+  "repository": "",
+  "includeNotices": true,
+  "bundled": [
+    {
+      "name": "Builder-MIT.txt",
+      "file": "licenses/bundled/ffmpeg-Builder-MIT.txt",
+      "sha256": "6aae9298146211ae3215c6b240b1b07b093dd28e31b5f5e4a6cbb1ee81e60e68"
+    },
+    {
+      "name": "Emscripten-LICENSE",
+      "file": "licenses/bundled/ffmpeg-Emscripten-LICENSE",
+      "sha256": "ade0cde45d85897f0264b37e651256428b77b45ef0363d5b97be8fecb4b6805a"
+    },
+    {
+      "name": "Emscripten-compiler-rt-LICENSE.txt",
+      "file": "licenses/bundled/ffmpeg-Emscripten-compiler-rt-LICENSE.txt",
+      "sha256": "84da0b2632d45749f68ac28bdb29a1ee1af85d9d0e9d94a0ffbc867f6bc0f0c4"
+    },
+    {
+      "name": "Emscripten-musl-COPYRIGHT",
+      "file": "licenses/bundled/ffmpeg-Emscripten-musl-COPYRIGHT",
+      "sha256": "0bde53fa8463607dabc042781006df1f3dc8e0f738ccef65e66619559aec6c97"
+    },
+    {
+      "name": "FFmpeg-COPYING.GPLv2",
+      "file": "licenses/bundled/ffmpeg-FFmpeg-COPYING.GPLv2",
+      "sha256": "1be990a929b50ca91d815cea1cd3cebb5c49e86076ade82b1103f2b9cd71a3af"
+    },
+    {
+      "name": "FFmpeg-LICENSE.md",
+      "file": "licenses/bundled/ffmpeg-FFmpeg-LICENSE.md",
+      "sha256": "e708b271eead3b09dc67076baf05ce30a8856f48ba5065cc8cdeafe97b41b21e"
+    },
+    {
+      "name": "Opus-COPYING",
+      "file": "licenses/bundled/ffmpeg-Opus-COPYING",
+      "sha256": "1cff0ac6c1aa5ce584d59a460fbc1a87b4e9f6f61ea894364f4cbe48fe1d9f0e"
+    },
+    {
+      "name": "libvpx-LICENSE",
+      "file": "licenses/bundled/ffmpeg-libvpx-LICENSE",
+      "sha256": "85e2fa007a077620e0eedbd57144d3af008e0805dac596a3509146fcfedf27e2"
+    },
+    {
+      "name": "libvpx-PATENTS",
+      "file": "licenses/bundled/ffmpeg-libvpx-PATENTS",
+      "sha256": "a4f7fabf7710d73826fdb236d2df41a60b765dbc3a286f0793458b8ce1d9ea56"
+    },
+    {
+      "name": "x264-COPYING",
+      "file": "licenses/bundled/ffmpeg-x264-COPYING",
+      "sha256": "9c613d3aedc4f0c47693d2b0a679cb421fd65cfc7f36ff14c452523954c4e123"
+    },
+    {
+      "name": "FFmpeg WASM Builder",
+      "file": "licenses/bundled/ffmpeg-THIRD_PARTY_NOTICES.md",
+      "sha256": "552110eeba91445b1e2c3b95124fd3b49d8932a7386a1835ebe956ce21bf7155"
+    },
+    {
+      "name": "coi-serviceworker (MIT, Pages /mt/)",
+      "file": "licenses/coi-serviceworker-MIT.txt",
+      "sha256": "45ff1acf2395e4529e695ab985b9178a4ee54ad783c04f106d6762016cd18f2e"
+    }
+  ]
+}

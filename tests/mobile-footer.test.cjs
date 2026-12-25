@@ -7,17 +7,24 @@ test('hide only the informational footer at the existing 640 px action-bar break
 });
 test('the desktop footer shows the repository license and mobile actions keep their familiar order',()=>{
   const footer=source.match(/<footer\b[\s\S]*?<\/footer>/)[0];
-  assert.match(footer,/id="footerName"[\s\S]*? · GPL-3\.0-or-later · [\s\S]*?data-i18n="footerPrivacy"/);
+  assert.ok(footer.includes('data-bk-footer'));
+  assert.ok(footer.includes('<!--BK:LICENSE-->'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname,'../src/app-info.json'),'utf8')).license,'GPL-3.0-or-later');
   const bar=source.match(/<nav\b[^>]*id="mobileBar"[\s\S]*?<\/nav>/)[0];
   assert.deepEqual([...bar.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map(match=>match[1]),[
     'mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileCompressButton'
   ]);
 });
-test('existing populated app version moves to the end of Help without changing header version',()=>{
-  const help=source.match(/<dialog id="helpDialog"[\s\S]*?<\/dialog>/)[0];
-  assert.equal((source.match(/id="versionText"/g)||[]).length,1);
-  assert.match(help,/<p class="help-build"><span id="versionText">Local Video Compressor<\/span><\/p><\/div><\/dialog>$/);
-  assert.ok(help.indexOf('id="versionText"')>help.indexOf('id="ffmpegSourceLink"'));
-  assert.doesNotMatch(source.match(/<footer\b[\s\S]*?<\/footer>/)[0],/versionText/);
-  assert.match(source,/els\.versionBadge\.textContent=`v\$\{version\}`/);
+test('Help retains corresponding source and the full license for both builds',()=>{
+  assert.doesNotMatch(source,/id="versionBadge"/);
+  const expected=JSON.parse(fs.readFileSync(path.join(__dirname,'../app.config.json'),'utf8')).version;
+  for(const file of ['index.html','index.mt.html']){
+    const built=fs.readFileSync(path.join(__dirname,'../dist',file),'utf8');
+    const help=built.match(/<dialog id="helpDialog"[\s\S]*?<\/dialog>/)[0];
+    assert.ok(help.indexOf('data-bk-about')>help.indexOf('id="ffmpegSourceLink"')&&help.includes('id="ffmpegSourceLink"'));
+    assert.ok(help.includes('>'+expected+'</dd>'));
+    assert.ok(help.includes('GNU GENERAL PUBLIC LICENSE'));
+    assert.ok(help.includes('FFmpeg-COPYING.GPLv2'));
+    assert.ok(help.includes(file==='index.html'?'single-thread':'multi-thread'));
+  }
 });

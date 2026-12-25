@@ -157,9 +157,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## アプリのリリース
 
-配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.0.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.0.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
+配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.1.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.1.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
 
-リリースするには `app.config.json` の `version` を更新し（今回は `1.3.7` から `1.4.0`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.0`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
+リリースするには `app.config.json` の `version` を更新し（今回は `1.4.0` から `1.4.1`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.1`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
 
 ## ライセンス
 
@@ -180,3 +180,7 @@ PowerShellに加えてNode.js 22以降を用意してください。`node script
 Browser Kitty本番ではMulti-thread単一HTMLに対応するCOOP / COEPヘッダーを動画圧縮ページだけで提供します。GitHub Pagesでは `/` が標準版、[`/mt/`](https://ttomohisa.github.io/htmlapps-video-compressor/mt/) がMulti-thread版です。GitHub Pagesは必要なヘッダーを個別指定できないため、`/mt/` 専用HTMLのみ、同一originの `coi-serviceworker` でレスポンスヘッダーを補います。元の `dist/index.mt.html` / `video-compressor.mt.html` は外部スクリプト不要の単一HTMLのままです。
 
 Pages版の補助スクリプトは `/mt/` の範囲内に限定し、ユーザー動画を送信しません。Pages版Multi-threadだけCSPへ `script-src 'self'` と `worker-src 'self'` を追加して補助スクリプトを許可します。`connect-src 'none'` は維持します。ブラウザがService Workerに対応していない場合はMulti-threadが動かない理由を表示し、Single-threadへ黙って切り替えません。実装とライセンスは [ST / MT配信仕様](docs/MULTITHREAD.md) を参照してください。
+
+## バージョンとライセンス
+
+ヘルプの「アプリ情報」で、このファイルの版、生成日時（UTC）、本体のライセンス全文とソースコードの入手先を確認できます。画面幅が820px以下のときも同じ場所から開けます。「バージョン情報をコピー」に含まれるのは公開ビルド情報だけです。入力内容やファイル名は含みません。同梱ソフトウェア・素材の利用条件は、各項目の原文と帰属表示をご確認ください。

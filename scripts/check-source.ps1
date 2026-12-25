@@ -50,6 +50,7 @@ $allowedPathPrefixes = @(
   'app.config.json',
   'dependencies.json',
   'schemas/',
+  'scripts/expand-app-info.ps1', # Validated GitHub source hyperlink only
   'scripts/build-self-extract.ps1',
   'scripts/verify-self-extract.ps1',
   'scripts/verify-standalone.ps1',
