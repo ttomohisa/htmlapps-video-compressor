@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 - 2026-12-25
+
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+- Embed the license texts and notices from the pinned FFmpeg distribution alongside the existing source information.
+
 ## 1.4.0
 
 - Redesign the compression workspace around a shared before/after video preview, one-tap target sizes and a mobile Save action. Keep manual encoding controls in Advanced settings.

@@ -44,7 +44,12 @@ New-Item -ItemType Directory -Force -Path $MtPages | Out-Null
 Copy-Item -LiteralPath $WorkerSource -Destination (Join-Path $MtPages "coi-serviceworker.js") -Force
 
 $mtOriginal = [System.IO.File]::ReadAllText((Join-Path $Dist "index.mt.html"), [System.Text.Encoding]::UTF8)
-if ($mtOriginal.Contains("coi-serviceworker.js")) {
+# The offline attribution includes the original vendor path as plain text.
+$notice = [IO.File]::ReadAllText((Join-Path $Root 'THIRD_PARTY_NOTICES.md')).Trim().Replace("`r`n", "`n")
+$noticeBlock = '<pre>' + [Net.WebUtility]::HtmlEncode($notice) + '</pre>'
+$mtNormalized = $mtOriginal.Replace("`r`n", "`n")
+if (!$mtNormalized.Contains($noticeBlock)) { throw 'Missing original third-party notices.' }
+if ($mtNormalized.Replace($noticeBlock, '').Contains("coi-serviceworker.js")) {
   throw "The original single-file MT distribution must remain independent of coi-serviceworker."
 }
 

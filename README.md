@@ -155,9 +155,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## App releases
 
-Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.0.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.0.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.1.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.1.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
 
-To release, bump `version` in `app.config.json` (for this release, `1.3.7` to `1.4.0`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.0`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+To release, bump `version` in `app.config.json` (for this release, `1.4.0` to `1.4.1`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.1`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
 
 ## License
 
@@ -178,3 +178,7 @@ The default build produces both ST (`index.html` / `video-compressor.html`) and 
 GitHub Pages now publishes [Single-thread at `/`](https://ttomohisa.github.io/htmlapps-video-compressor/) and [Multi-thread at `/mt/`](https://ttomohisa.github.io/htmlapps-video-compressor/mt/). Pages cannot set custom COOP/COEP headers, so only the dedicated `/mt/` entry uses a pinned, same-origin `coi-serviceworker` to supply isolation after one reload. The Pages-specific CSP allows same-origin scripts/workers without broadening `connect-src 'none'`; it does not change the raw standalone distribution.
 
 Browser Kitty imports the raw MT HTML and supplies route-specific COOP/COEP headers without installing a Service Worker. Unsupported MT environments show an explanation rather than silently switching to ST. See [ST / MT distribution](docs/MULTITHREAD.md).
+
+## Version and licensing
+
+In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.

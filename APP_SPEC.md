@@ -112,4 +112,12 @@ See [ST / MT distribution](docs/MULTITHREAD.md). Maintain separate artifacts, ex
 
 ## Smartphone footer and build information
 
-Hide the informational main footer at the 640 px bottom-action-bar breakpoint. Keep the fixed bar's bottom clearance. Show the app version in the header and again at the end of Help, after the license and corresponding-source details. Place the local-processing badge to the right of the introduction when space allows, wrapping on narrow screens.
+Preserve navigation and bottom clearance for the fixed actions. Hide only the informational footer at 820px and below. Keep the license and corresponding source information in Help.
+
+## Offline application information
+
+- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
+- Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
+- Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
+- Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.
+- Keep `src/app-info.json` aligned with `LICENSE`, the repository configuration and the actual distributed components. The builder reads these files locally through `scripts/expand-app-info.ps1`. Review the original attribution, license, notice, applicable source and distribution terms before changing a component or its recorded digest. Bundled text hashes use UTF-8 without BOM, trimmed and with LF line endings.
