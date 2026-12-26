@@ -40,7 +40,10 @@ test('MT includes the verified ST inspection core and keeps its own threaded enc
 });
 
 test('WebKit inspects and exports the rotated MP4 from both mobile pickers on isolated MT', {timeout: 150000}, async t => {
-  const html = readFileSync(path.join(root, 'dist/index.mt.html'));
+  await checkIsolated(t, readFileSync(path.join(root, 'dist/index.mt.html')));
+});
+
+async function checkIsolated(t, html, edition = 'multi-thread') {
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
     res.writeHead(200, {
@@ -63,16 +66,26 @@ test('WebKit inspects and exports the rotated MP4 from both mobile pickers on is
       locale: 'ja-JP', reducedMotion: 'reduce', deviceScaleFactor: 1
     });
     const failures = [];
-    page.on('crash', () => failures.push('page crashed'));
+    const start = Date.now();
+    const mark = s => t.diagnostic(`${input} +${Date.now() - start}ms  ${s}`);
+    let index = 0;
+    page.on('worker', worker => {
+      const id = ++index;
+      mark(`started worker ${id}`);
+      worker.on('close', () => mark(`closed worker ${id}`));
+    });
+    page.on('console', m => { if (m.text().startsWith('STAGE')) mark(m.text()); });
+    page.on('crash', () => { mark('page crashed'); failures.push('page crashed'); });
     page.on('pageerror', error => failures.push(error.message));
     page.on('request', request => {
       if (/^https?:/.test(request.url()) && request.url() !== url) failures.push(request.url());
     });
     await page.goto(url);
     assert.equal(await page.evaluate(() => crossOriginIsolated), true);
-    assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), 'multi-thread');
+    assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), edition);
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).tap()]);
     assert.equal(await picker.element().getAttribute('id'), input);
+    mark('picked file');
     await picker.setFiles(source);
     // Wait for packet inspection, not just the earlier metadata or enabled button.
     await page.waitForFunction(() => {
@@ -82,14 +95,17 @@ test('WebKit inspects and exports the rotated MP4 from both mobile pickers on is
         get('fileFps').textContent === '24.0 fps' &&
         /\d+ kbps/.test(get('fileBitrate').textContent) && !get('compressButton').disabled;
     });
-    const [download] = await Promise.all([
-      page.waitForEvent('download', {timeout: 45000}),
-      (async () => {
-        await page.locator('#mobileCompressButton').tap();
-        await page.waitForFunction(() => document.body.classList.contains('has-output'));
-        await page.locator('#mobileCompressButton').tap();
-      })()
-    ]);
+    mark('metadata ready');
+    const action = page.locator('#mobileCompressButton');
+    await action.tap();
+    mark('compression requested');
+    await page.waitForFunction(() => document.body.classList.contains('has-output') ||
+      document.getElementById('progressCard').classList.contains('has-error'), null, {timeout: 45000});
+    assert(!await page.locator('#progressCard').evaluate(el => el.classList.contains('has-error')),
+      await page.locator('#logBox').textContent());
+    mark('output ready');
+    const [download] = await Promise.all([page.waitForEvent('download'), action.tap()]);
+    mark('downloaded');
     const output = readFileSync(await download.path());
     const video = readMp4(output).video;
     assert.equal(video.durations.length, 48);
@@ -112,9 +128,10 @@ test('WebKit inspects and exports the rotated MP4 from both mobile pickers on is
     });
     assert.equal(await page.locator('#resultToggle').isDisabled(), true);
     assert.deepEqual(failures, []);
+    mark('replacement ready');
     await page.close();
   }
-});
+}
 
 test('offline WebKit can inspect and export an MP4 larger than the small-file snapshot', {timeout: 90000}, async t => {
   const fs = require('node:fs');
@@ -161,3 +178,49 @@ test('offline WebKit can inspect and export an MP4 larger than the small-file sn
     assert.deepEqual(problems, []);
   } finally { await browser.close(); }
 });
+
+// Diagnostic comparisons for Windows WebKit. The original artifact always runs first.
+test('Isolated loopback, single-threaded control', {timeout: 150000}, async t => {
+  await checkIsolated(t, readFileSync(path.join(root, 'dist/index.html')), 'single-thread');
+});
+function variantBody(body,variant){
+ if(!variant||variant==='none')return body
+ let data=body.toString()
+ const sub=(a,b)=>{
+   if(data.split(a).length!==2)throw new Error(a)
+   data=data.replace(a,()=>b)
+ }
+ const pre=(a,b)=>sub(a,b+'\n'+a)
+ const mark=(find,flag)=>pre(find,"self.postMessage({event:'mark',stage:'"+flag+"'});")
+ if(variant.includes('trace')){
+  mark("const factory=typeof createFFmpegCore",'factory')
+  mark("const ffmpeg=await factory",'compiled')
+  mark("const instance=new WebAssembly.Instance(module,imports);",'instantiating')
+  mark("phase='input';",'mounted')
+  mark("let exitCode=0;",'main')
+  mark("phase='output';",'encoded')
+  pre("if(msg.event==='log')","if(msg.event==='mark')console.log('STAGE '+msg.stage);if(msg.id)console.log('STAGE '+msg.ok);")
+  pre("if(worker)worker.terminate();","console.log('STAGE dispose');")
+ }
+ if(variant.includes('retain')){
+   // Diagnostic only, the whole page is closed at the end of each trial.
+   sub('if(worker)worker.terminate();','if(worker && !outputName.endsWith(".mp4"))worker.terminate();')
+ }
+ if(variant.includes('cache')){
+   pre('const coreWasmPromises=new Map();','let compiledEncoder;')
+   pre('const wasm=master.slice(),source=',`const compiled = threading==='multi-thread' ? await (compiledEncoder ??= WebAssembly.compile(master)) : null;
+        if(disposed || !isCurrentOperation(operation)) throw new Error('Operation cancelled.');`)
+   sub('id,payload:{wasmBuffer:wasm.buffer,','id,payload:{compiled,wasmBuffer:wasm.buffer,')
+   sub('threaded ? await WebAssembly.compile(wasmView)','threaded ? payload.compiled')
+ }
+ if(variant.includes('relax')){
+   pre("phase='input';", "if (threaded) await new Promise(resolve => setTimeout(resolve, 500));")
+ }
+ return Buffer.from(data)
+}
+
+for (const option of ['trace', 'trace-retain', 'trace-cache', 'trace-relax']) {
+  test('Trace the Windows worker lifetime: ' + option, {timeout: 150000}, async t => {
+    await checkIsolated(t, variantBody(readFileSync(path.join(root, 'dist/index.mt.html')), option));
+  });
+}
