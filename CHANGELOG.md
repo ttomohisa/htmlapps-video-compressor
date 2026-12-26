@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.3 - 2026-12-27
+
+- Restore video details after WebAssembly interrupts a quick change from WebM to MP4 in Windows WebKit. Recover from a similar interruption during standard compression on Windows and Linux WebKit. Each affected step can retry once in a fresh Worker within the first ten seconds.
+- Finish asynchronous compilation before starting either core. On Windows WebKit, keep a successful inspection Worker for up to one idle second to handle quick changes. Each video gets a fresh FFmpeg instance and filesystem.
+- Use the standard encoder on Linux WebKit as well as Windows WebKit. This avoids a page exit observed after cancelling and immediately restarting threaded compression of a one-minute MP4. Compression may take longer.
+- Preserve cancellation, source replacement, compression settings and the existing handling of unsupported inputs.
+- Recover video details from the current small MP4 or WebM snapshot when both early inspection attempts stop on Windows WebKit. No additional file access is needed.
+
 ## 1.4.2 - 2026-12-27
 
 - Read packets with the embedded single-threaded core to prevent page crashes during MP4 inspection and quick replacements in Windows WebKit. The isolated edition keeps its multi-threaded encoder, adding about 2.8 MB to the MT download. The portable edition still bundles just one core.

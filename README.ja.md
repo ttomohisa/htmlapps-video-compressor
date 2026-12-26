@@ -8,9 +8,9 @@
 
 動画をアップロードせず、ブラウザ内だけで圧縮する単一HTMLアプリです。互換性を優先する **H.264 / AAC の MP4** と、より小さいファイルを狙う **VP9 / Opus の WebM** を選べます。FFmpegエンジンは [`htmlapps-ffmpeg-wasm-builder`](https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder) が生成する、Single-thread版とMulti-thread版を持つFFmpeg 9 compact WebAssemblyを使用します。
 
-ファイル情報の読み取りには、どちらの版でも単一スレッドのエンジンを使います。高速版は選び直すたびに共有メモリを確保せずに済むよう、このエンジンも同梱しています。HTMLの容量は約2.8 MB増えます。高速版では通常、複数のスレッドで圧縮します。Windows版WebKitでは圧縮完了後にページが閉じることがあるため、選択前に案内を表示し、同梱の単一スレッドのエンジンで圧縮します。処理に時間がかかる場合があります。高速版の起動には引き続きCOOP、COEPとSharedArrayBufferが必要です。
+ファイル情報の読み取りには、どちらの版でも単一スレッドのエンジンを使います。高速版は選び直すたびに共有メモリを確保せずに済むよう、このエンジンも同梱しています。HTMLの容量は約2.8 MB増えます。高速版では通常、複数のスレッドで圧縮します。Windows版・Linux版のWebKitでは、中止後の再開も安定して行えるよう、動画を選ぶ前に標準モードの案内を表示し、単一スレッドで圧縮します。処理に時間がかかる場合があります。Windows版のWebKitで小さな動画を続けて選ぶときは、読み取り用のWorkerを短時間だけ再利用します。動画ごとに新しい環境で処理します。高速版の起動には引き続きCOOP、COEPとSharedArrayBufferが必要です。
 
-開始から10秒以内にエンジンの初期化中や高速版の変換中に特定のWebAssembly実行エラーが起きた場合、同じ設定で一度だけ再試行します。圧縮の再試行中は画面にお知らせを表示します。再試行中も中止できます。
+動画の読み取りや圧縮の開始から10秒以内に特定のWebAssembly実行エラーが起きた場合は、その処理を同じ設定で一度だけやり直します。別の動画を選ぶと、前の処理は中止されます。圧縮の再試行中は画面にお知らせを表示します。再試行中も中止できます。Windows版WebKitでは、読み直しても動画情報を取得できなかった場合、ブラウザ内にあるデータから情報を補います。32 MiB以下の一部のMP4とWebMが対象です。
 
 ![アプリ画面](docs/preview.png)
 
@@ -162,9 +162,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## アプリのリリース
 
-配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.2.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.2.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
+配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.3.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.3.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
 
-リリースするには `app.config.json` の `version` を更新し（今回は `1.4.1` から `1.4.2`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.2`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
+リリースするには `app.config.json` の `version` を更新し（今回は `1.4.2` から `1.4.3`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.3`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
 
 ## ライセンス
 

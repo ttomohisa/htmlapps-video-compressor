@@ -84,7 +84,7 @@ async function checkIsolated(t, engine) {
     await page.goto(url);
     assert.equal(await page.evaluate(() => crossOriginIsolated), true);
     assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), 'multi-thread');
-    const compatibility = engine === webkit && process.platform === 'win32';
+    const compatibility = engine === webkit && ['win32', 'linux'].includes(process.platform);
     assert.equal(await page.locator('#runtimeAdvice').isVisible(), compatibility);
     assert.equal(await page.locator('#portableLink').isVisible(), false);
     if (compatibility) {
@@ -143,6 +143,37 @@ async function checkIsolated(t, engine) {
     await page.close();
   }
 }
+
+test('offline WebKit reads each replacement and releases its last inspector', {timeout: 90000}, async t => {
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({...devices['iPhone 15'], locale: 'ja-JP', reducedMotion: 'reduce'});
+  const problems = [], active = new Set();
+  page.on('pageerror', error => problems.push(error.message));
+  page.on('request', req => { if (/^https?:/.test(req.url())) problems.push(req.url()); });
+  page.on('worker', worker => {
+    active.add(worker);
+    worker.on('close', () => active.delete(worker));
+  });
+  await page.goto(require('node:url').pathToFileURL(path.join(root, 'dist/index.html')).href);
+  const files = [
+    [source, '96×160', '0:02'],
+    [path.join(root, 'scripts/timing-fixtures/timing-cfr.mp4'), '64×48', '0:03']
+  ];
+  for (let index = 0; index < 8; index++) {
+    const [file, size, duration] = files[index % files.length];
+    await page.locator('#fileInput').setInputFiles(file);
+    await page.waitForFunction(([name, size, duration]) => {
+      const text = id => document.getElementById(id).textContent;
+      return text('fileName') === name && text('fileDuration') === duration &&
+        text('fileResolution').replace(/\s/g, '') === size && text('fileFps') === '24.0 fps' &&
+        /\d+ kbps/.test(text('fileBitrate')) && !document.getElementById('compressButton').disabled;
+    }, [path.basename(file), size, duration]);
+  }
+  await Promise.all([...active].map(worker => worker.waitForEvent('close', {timeout: 5000})));
+  assert.equal(active.size, 0);
+  assert.deepEqual(problems, []);
+});
 
 test('offline WebKit can inspect and export an MP4 larger than the small-file snapshot', {timeout: 90000}, async t => {
   const fs = require('node:fs');
