@@ -124,6 +124,53 @@ function noWorkerResources(e) {
   assert(![...e.urls.values()].some(value => value.type === 'text/javascript'));
 }
 
+test('MT worker compiles the WASM before starting the thread pool and forwards that module', async () => {
+  const e = environment({ threading: 'multi-thread' });
+  const bytes = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0); // Valid, empty WASM module.
+  e.core.resolve(bytes);
+  const loading = e.api.selectFile(e.fixture()); e.metadata(); await flush();
+  const worker = e.workers.at(-1);
+  const source = await e.urls.get(worker.url).text();
+  const pending = deferred(), events = [], replies = [];
+  const module = await WebAssembly.compile(bytes);
+  const self = { postMessage: msg => replies.push(msg) };
+  vm.runInNewContext(source, {
+    self, Blob, crossOriginIsolated: true, SharedArrayBuffer,
+    WebAssembly: {
+      Module: WebAssembly.Module, Instance: WebAssembly.Instance,
+      compile(input) {
+        assert.deepEqual(Array.from(input), Array.from(bytes));
+        events.push('compile');
+        return pending.promise;
+      }
+    },
+    createFFmpegCore(options) {
+      events.push('factory');
+      options.instantiateWasm({}, (instance, compiled) => {
+        assert(instance instanceof WebAssembly.Instance);
+        assert.equal(compiled, module);
+        events.push('instantiated');
+      });
+      return {
+        FS: { mkdirTree() {}, writeFile() {}, readFile: () => new Uint8Array(e.inspection()) },
+        callMain: () => 0
+      };
+    }
+  });
+  const request = { ...worker.message, payload: { ...worker.message.payload, inputBytes: new ArrayBuffer(8) } };
+  const started = self.onmessage({ data: request });
+  await flush();
+  assert.deepEqual(events, ['compile'], 'no pthreads before compilation settles');
+  pending.resolve(module);
+  await started;
+  assert.deepEqual(events, ['compile', 'factory', 'instantiated']);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, true, replies[0].error);
+  worker.reply(replies[0].data);
+  await loading;
+  noWorkerResources(e);
+});
+
 test('clear resets VP9 codec and its derived extension together', async () => {
   const e = environment(); await e.ready(); e.el('codecSelect').value = 'vp9'; e.el('codecSelect').dispatch('change');
   assert.equal(e.el('outputExtension').textContent, '.webm'); e.api.clearFile();

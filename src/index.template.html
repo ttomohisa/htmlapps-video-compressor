@@ -827,7 +827,22 @@
         if(typeof factory!=='function')throw new Error('createFFmpegCore was not found in the embedded worker.');
         if(payload.threading==='multi-thread'&&(!globalThis.crossOriginIsolated||typeof SharedArrayBuffer!=='function'))throw new Error('Multi-thread requires cross-origin isolation and SharedArrayBuffer.');
         const wasmView=new Uint8Array(payload.wasmBuffer);
-        const ffmpeg=await factory({...((payload.threading==='multi-thread')?{mainScriptUrlOrBlob:new Blob([payload.coreJsText],{type:'text/javascript;charset=utf-8'})}:{}),wasmBinary:wasmView,instantiateWasm:(imports,successCallback)=>{const module=new WebAssembly.Module(wasmView);const instance=new WebAssembly.Instance(module,imports);successCallback(instance,module);return instance.exports;},locateFile:(path,prefix)=>prefix+path,print:message=>postLog('stdout',message),printErr:message=>postLog('stderr',message)});
+        // Start the pthread pool only after compilation. Synchronous compilation during
+        // pool startup can crash Windows WebKit when a short inspection finishes.
+        const threaded=payload.threading==='multi-thread';
+        const module=threaded ? await WebAssembly.compile(wasmView) : new WebAssembly.Module(wasmView);
+        const ffmpeg=await factory({
+          ...(threaded ? {mainScriptUrlOrBlob:new Blob([payload.coreJsText],{type:'text/javascript;charset=utf-8'})} : {}),
+          wasmBinary:wasmView,
+          instantiateWasm:(imports,successCallback)=>{
+            const instance=new WebAssembly.Instance(module,imports);
+            successCallback(instance,module);
+            return instance.exports;
+          },
+          locateFile:(path,prefix)=>prefix+path,
+          print:message=>postLog('stdout',message),
+          printErr:message=>postLog('stderr',message)
+        });
         const slash=payload.inputName.lastIndexOf('/'),mountPoint=payload.inputName.slice(0,slash),baseName=payload.inputName.slice(slash+1);
         ffmpeg.FS.mkdirTree(mountPoint);
         if(payload.inputBytes){

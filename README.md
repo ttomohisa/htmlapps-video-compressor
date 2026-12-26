@@ -155,9 +155,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## App releases
 
-Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.1.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.1.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.2.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.2.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
 
-To release, bump `version` in `app.config.json` (for this release, `1.4.0` to `1.4.1`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.1`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+To release, bump `version` in `app.config.json` (for this release, `1.4.1` to `1.4.2`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.2`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
 
 ## License
 
@@ -168,6 +168,8 @@ The generated app also exposes the Builder version and corresponding-source link
 ## Source lifecycle regression checks
 
 Install Node.js 22 or newer in addition to PowerShell. Run `node scripts/test-source-lifecycle.cjs` for the source checks, or pass an HTML path to check a readable standalone build. `scripts/check-repository.ps1` tests the template, builds both editions, tests the generated HTML, and compares each readable build with its root copy. Rebuild with `build-standalone.ps1` after changing the template.
+
+The pull request checks also run `node --test tests/webkit-compression.cjs` on Windows with Playwright 1.58.2 and its WebKit browser. After building, install those test tools separately to run the same check locally. It opens the isolated MT build on loopback, selects a rotated MP4 from each mobile picker and checks the saved file. This tests a simulated mobile viewport. It does not test an iPhone or the native share sheet.
 
 The tests execute the actual inline app with controlled DOM/media events, Worker messages, timers and embedded-core preparation. Tiny fictional file metadata and output bytes cover selection replacement/removal, stale callbacks, cancel/retry, resource disposal, H.264/VP9 arguments and output naming. They do not decode video, instantiate WASM, or replace the manual browser, real-video, offline, save/share and mobile checks in `VERIFY_OFFLINE.md`.
 

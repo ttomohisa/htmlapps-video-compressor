@@ -157,9 +157,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## アプリのリリース
 
-配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.1.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.1.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
+配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.2.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.2.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
 
-リリースするには `app.config.json` の `version` を更新し（今回は `1.4.0` から `1.4.1`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.1`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
+リリースするには `app.config.json` の `version` を更新し（今回は `1.4.1` から `1.4.2`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.2`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
 
 ## ライセンス
 
@@ -170,6 +170,8 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 ## 入力切り替えの回帰テスト
 
 PowerShellに加えてNode.js 22以降を用意してください。`node scripts/test-source-lifecycle.cjs` でテンプレートのテストを実行できます。HTMLのパスを引数に渡すと通常版の生成物も確認できます。`scripts/check-repository.ps1` はテンプレートを検査し、両方のスレッド構成をビルドして、生成HTMLのテストと各ルート配布HTMLとの一致確認を行います。テンプレートを変更したら `build-standalone.ps1` で配布HTMLを再生成してください。
+
+プルリクエストではWindows上でPlaywright 1.58.2と付属のWebKitを使い、`node --test tests/webkit-compression.cjs` も実行します。手元で試す場合はビルド後にこのテスト用ツールを別途インストールしてください。クロスオリジン分離を有効にしたローカルサーバーでMT版を開き、スマホ幅の2種類の選択ボタンから回転情報付きのMP4を読み込んで、保存した動画を検査します。iPhone実機やOSの共有画面は対象外です。
 
 実際のアプリスクリプトを使い、DOM・動画イベント・Worker通信・タイマー・埋め込みコア準備だけをテスト用に制御します。架空の小さなファイル情報と出力バイト列で、入力の切り替え・削除、古いコールバック、キャンセル直後の再試行、リソース解放、H.264/VP9の引数と出力名を確認します。動画のデコードやWASM実行は行いません。ブラウザー、実動画、オフライン、保存・共有、モバイルの手動確認は `VERIFY_OFFLINE.md` に従って別途行ってください。
 
