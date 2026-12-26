@@ -72,7 +72,7 @@ function environment(options = {}) {
       ? [...elements.values()].filter(e => /Input$|Select$|Range$|removeAudio|recommendButton/.test(e.id)) : []
   };
   const sandbox = {
-    document, navigator: { language: 'en' }, localStorage: { getItem() { return null; }, setItem() {} },
+    document, navigator: { language: 'en', platform: options.platform }, localStorage: { getItem() { return null; }, setItem() {} },
     console: { error() {}, warn() {} }, Blob, File, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Map, Set,
     Promise, Date, Math, Number, String, Error, performance: { now: () => 1000 },
     atob: x => Buffer.from(x, 'base64').toString('binary'),
@@ -82,6 +82,7 @@ function environment(options = {}) {
     clearTimeout: id => timers.delete(id), setInterval: () => ++timerId, clearInterval() {}
   };
   sandbox.window = { location: { pathname: options.pathname || '/' }, addEventListener() {}, scrollTo() {}, scrollY: 0 };
+  if (options.webkit) sandbox.window.WebKitPoint = function WebKitPoint() {};
   const context = vm.createContext(sandbox);
   let script = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1]
     .replace('__APP_CONFIG_JSON__', '{}').replace('__BUILD_MANIFEST_JSON__', '{}').replace('__EMBEDDED_ASSET_BUNDLE_JSON__', '{}');
@@ -573,7 +574,73 @@ test('ST keeps input selection available without isolation or SharedArrayBuffer'
   assert.ok(e.api.state.file);
   e.api.clearFile(); await loading;
 });
-test('MT inspects without shared memory and always encodes with the threaded core', async () => {
+test('Windows WebKit selects the standard encoder before input and explains it in both languages', async () => {
+  const e = environment({threading: 'multi-thread', platform: 'Win32', webkit: true});
+  assert.equal(e.api.runtimeAllowed(), true);
+  assert.equal(e.el('runtimeAdvice').hidden, false);
+  assert.equal(e.el('portableLink').hidden, true);
+  assert.match(e.el('runtimeNotice').textContent, /single-threaded/i);
+  assert.equal(e.el('runtimeInfo').textContent, e.el('runtimeNotice').textContent);
+  e.el('languageButton').click();
+  assert.match(e.el('runtimeNotice').textContent, /標準モード/);
+  assert.equal(e.el('runtimeInfo').textContent, e.el('runtimeNotice').textContent);
+  const loaded = [];
+  e.context.window.StandaloneAssets = {
+    text: id => '// ' + id,
+    bytesAsync: async id => { loaded.push(id); return Uint8Array.of(41); }
+  };
+  await e.ready();
+  for (const codec of ['h264', 'vp9']) {
+    e.el('codecSelect').value = codec;
+    e.el('codecSelect').dispatch('change');
+    const saving = e.api.compress(); await flush();
+    const worker = e.workers.at(-1), payload = worker.message.payload;
+    assert.equal(payload.edition, 'multi-thread');
+    assert.equal(payload.threading, 'single-thread');
+    assert.equal(payload.coreJsText, '');
+    assert.equal(payload.outputName, codec === 'vp9' ? '/output.webm' : '/output.mp4');
+    assert.ok((await e.urls.get(worker.url).text()).startsWith('// ffmpeg-wasm-inspector'));
+    worker.reply(Uint8Array.of(1, 2, 3).buffer); await saving;
+    noWorkerResources(e);
+  }
+  assert.deepEqual(loaded, ['ffmpeg-wasm-inspector']);
+});
+test('Windows WebKit compatibility still requires isolation and shared memory on the MT page', async () => {
+  for (const missing of [{isolated: false}, {shared: false}]) {
+    const e = environment({threading: 'multi-thread', platform: 'Win32', webkit: true, ...missing});
+    await e.api.selectFile(e.fixture());
+    assert.equal(e.api.runtimeAllowed(), false);
+    assert.equal(e.el('runtimeAdvice').hidden, false);
+    assert.equal(e.el('portableLink').hidden, false);
+    assert.equal(e.el('runtimeNotice').textContent, e.api.t('runtimeBlocked'));
+    assert.equal(e.workers.length, 0);
+    assert.equal(e.urls.size, 0);
+  }
+});
+for (const [platform, webkit] of [['Win32', false], ['iPhone', true], ['MacIntel', true], ['Linux x86_64', true]]) {
+  test(`MT keeps the threaded encoder on ${platform} (WebKit: ${webkit})`, async () => {
+    const e = environment({threading: 'multi-thread', platform, webkit});
+    assert.equal(e.el('runtimeAdvice').hidden, true);
+    await e.ready();
+    const saving = e.api.compress(); await flush();
+    const worker = e.workers.at(-1);
+    assert.equal(worker.message.payload.threading, 'multi-thread');
+    worker.reply(Uint8Array.of(1, 2, 3).buffer); await saving;
+    noWorkerResources(e);
+  });
+}
+test('Windows WebKit keeps the standalone ST edition portable without a compatibility notice', async () => {
+  const e = environment({threading: 'single-thread', platform: 'Win32', webkit: true, shared: false, isolated: false});
+  assert.equal(e.el('runtimeAdvice').hidden, true);
+  await e.ready();
+  const saving = e.api.compress(); await flush();
+  const worker = e.workers.at(-1);
+  assert.equal(worker.message.payload.threading, 'single-thread');
+  worker.reply(Uint8Array.of(1, 2, 3).buffer); await saving;
+  noWorkerResources(e);
+});
+
+test('MT inspects without shared memory and normally encodes with the threaded core', async () => {
   const e = environment({threading:'multi-thread'});
   const inspector = 'ffmpeg-wasm-inspector', encoder = 'ffmpeg-wasm-builder';
   const loaded = [];
@@ -983,6 +1050,98 @@ test('preview switches between original and compressed files and resets with a n
   assert.equal(e.el('resultToggle').disabled, true);
 });
 
+test('a native video error explains the unavailable preview without losing the output', async () => {
+  const e = environment();
+  await finishOutput(e);
+  const {outputUrl, outputBlob} = e.api.state;
+  for (const [id, note] of [['sourcePreview', 'sourcePreviewNote'], ['resultPreview', 'resultPreviewNote']]) {
+    const video = e.el(id);
+    video.error = {code: 4};
+    video.dispatch('error');
+    assert.equal(video.hidden, true);
+    assert.equal(e.el(note).hidden, false);
+    video.error = null;
+    video.dispatch('loadeddata');
+    assert.equal(video.hidden, false);
+    assert.equal(e.el(note).hidden, true);
+  }
+  const v = e.el('resultPreview');
+  v.error = {code: 3};
+  v.dispatch('error');
+  assert.equal(e.api.state.outputUrl, outputUrl);
+  assert.equal(e.api.state.outputBlob, outputBlob);
+  assert.equal(e.el('downloadButton').disabled, false);
+  e.api.clearFile();
+  v.dispatch('error'); // stale after removal
+  assert.equal(e.el('resultPreviewNote').hidden, true);
+  assert.equal(v.hidden, false);
+});
+
+async function preparePreview({size = 3 * 1024 ** 2, platform = 'Linux x86_64', webkit = true, codec = 'h264'} = {}) {
+  const e = environment({platform, webkit});
+  e.reads = [];
+  e.context.FileReader = class {
+    readAsDataURL(blob) { this.blob = blob; e.reads.push(this); }
+    abort() { this.aborted = true; this.onabort?.(); }
+    finish() { this.result = 'data:video/mp4;base64,AA=='; this.onload?.(); }
+  };
+  await e.ready();
+  e.el('codecSelect').value = codec;
+  const compression = e.api.compress();
+  await flush();
+  e.workers.at(-1).reply(new ArrayBuffer(size));
+  await compression;
+  return e;
+}
+
+test('Linux WebKit can use a bounded MP4 preview independently of download and share', async () => {
+  const e = await preparePreview();
+  const {outputBlob, outputFile, outputUrl} = e.api.state;
+  assert.equal(e.reads.length, 1);
+  assert.equal(e.reads[0].blob, outputBlob);
+  assert.equal(e.el('downloadButton').disabled, false);
+  e.reads[0].finish();
+  assert.equal(e.el('resultPreview').src, e.reads[0].result);
+  assert.equal(e.api.state.outputUrl, outputUrl);
+  assert.equal(e.api.state.outputFile, outputFile);
+  assert.equal(e.urls.get(outputUrl), outputBlob);
+  const video = e.el('resultPreview');
+  video.error = {code: 4};
+  video.dispatch('error');
+  assert.equal(video.src, outputUrl);
+  assert.equal(video.hidden, false);
+  video.dispatch('error');
+  assert.equal(video.hidden, true);
+  assert.equal(e.reads.length, 1);
+  e.api.clearFile();
+  assert.equal(e.el('resultPreview').src, '');
+});
+
+test('clearing the result retires the preview reader and a late callback cannot restore it', async () => {
+  const e = await preparePreview(), reader = e.reads[0];
+  assert.ok(reader);
+  const stale = reader.onload;
+  e.api.clearFile();
+  assert.ok(reader.aborted);
+  reader.result = 'data:video/mp4;base64,AA==';
+  stale();
+  assert.equal(e.el('resultPreview').src, '');
+  assert.equal(e.api.state.outputFile, null);
+});
+
+test('fall back to the object URL on preview reader failure and limit extra copies', async () => {
+  const e = await preparePreview({size: 2 * 1024 ** 2});
+  assert.equal(e.reads.length, 1);
+  e.reads[0].onerror();
+  assert.equal(e.el('resultPreview').src, e.api.state.outputUrl);
+  for (const options of [{size: 1024}, {size: 16 * 1024 ** 2 + 1}, {codec: 'vp9'},
+    {platform: 'Win32'}, {platform: 'MacIntel'}, {platform: 'iPhone'}, {webkit: false}]) {
+    const other = await preparePreview(options);
+    assert.equal(other.reads.length, 0, JSON.stringify(options));
+    assert.equal(other.el('resultPreview').src, other.api.state.outputUrl);
+  }
+});
+
 test('opening detailed settings works from the mobile dock and the result', async () => {
   const e = environment();
   e.el('mobileSettingsButton').click();
@@ -1116,15 +1275,18 @@ test('initialization and execution share one retry per compression', async () =>
   noWorkerResources(e);
 });
 
-test('a single early MT encoder trap retries once with the same input and settings in a new Worker', async () => {
+for (const [name, fault, diagnostic] of [
+  ['unreachable', unreachableTrap(), /Unreachable code/],
+  ['null reference', new WebAssembly.RuntimeError("access to a null reference (evaluating 'entryFunction(argc,argv)')"), /null reference/]
+]) test(`early MT ${name} trap retries once with the same input and settings in a new Worker`, async () => {
   const e = environment({threading:'multi-thread'});
   validCore(e);
   await e.ready();
   const run = e.api.compress(); await flush();
   const first = e.workers.at(-1);
   first.onmessage({data:{event:'progress',ratio:0.18}});
-  const result = await runThrowingWorker(e, unreachableTrap());
-  assert.match(result.error, /Unreachable code/);
+  const result = await runThrowingWorker(e, fault);
+  assert.match(result.error, diagnostic);
   const next = e.workers.at(-1);
   assert.notEqual(first, next);
   assert.equal(first.terminated, true);
@@ -1141,7 +1303,7 @@ test('a single early MT encoder trap retries once with the same input and settin
   next.reply(Uint8Array.of(1,2,3).buffer);
   await run;
   assert.equal(e.api.state.outputFile.size, 3);
-  assert.match(e.el('logBox').textContent, /Unreachable code/);
+  assert.match(e.el('logBox').textContent, diagnostic);
   noWorkerResources(e);
 });
 for (const action of ['cancel', 'trap']) test(`an MT retry ends on ${action} and never starts a third Worker`, async () => {
@@ -1164,6 +1326,8 @@ for (const action of ['cancel', 'trap']) test(`an MT retry ends on ${action} and
 for (const [kind,threading,fault] of [
   ['late failure','multi-thread',unreachableTrap()],
   ['lookalike text','multi-thread',new Error('unreachable')],
+  ['null-reference wording only','multi-thread',new Error('access to a null reference')],
+  ['portable null reference','single-thread',new WebAssembly.RuntimeError('access to a null reference')],
   ['different Wasm error','multi-thread',new WebAssembly.RuntimeError('out of bounds')],
   ['portable encode','single-thread',unreachableTrap()]
 ]) test(`no automatic retry for ${kind}`, async () => {

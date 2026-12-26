@@ -9,7 +9,7 @@ const {readFileSync} = require('node:fs');
 const {createServer} = require('node:http');
 const {once} = require('node:events');
 const path = require('node:path');
-const {webkit, devices} = require('playwright');
+const {webkit, chromium, devices} = require('playwright');
 const {readMp4} = require('../scripts/test-support/timing-readers.js');
 
 const root = path.resolve(__dirname, '..');
@@ -39,11 +39,13 @@ test('MT includes the verified ST inspection core and keeps its own threaded enc
   }
 });
 
-test('WebKit inspects and exports the rotated MP4 from both mobile pickers on isolated MT', {timeout: 150000}, async t => {
-  await checkIsolated(t, readFileSync(path.join(root, 'dist/index.mt.html')));
-});
+for (const engine of [webkit, chromium]) {
+  test(`${engine.name()} inspects and exports the rotated MP4 from both mobile pickers on isolated MT`,
+    {timeout: 150000}, async t => checkIsolated(t, engine));
+}
 
-async function checkIsolated(t, html, edition = 'multi-thread') {
+async function checkIsolated(t, engine) {
+  const html = readFileSync(path.join(root, 'dist/index.mt.html'));
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
     res.writeHead(200, {
@@ -57,7 +59,7 @@ async function checkIsolated(t, html, edition = 'multi-thread') {
   t.after(() => server.close());
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await webkit.launch();
+  const browser = await engine.launch();
   t.after(() => browser.close());
 
   for (const [button, input] of [['#dropZone', 'fileInput'], ['#fileFallbackButton', 'fileFallbackInput']]) {
@@ -74,7 +76,6 @@ async function checkIsolated(t, html, edition = 'multi-thread') {
       mark(`started worker ${id}`);
       worker.on('close', () => mark(`closed worker ${id}`));
     });
-    page.on('console', m => { if (m.text().startsWith('STAGE')) mark(m.text()); });
     page.on('crash', () => { mark('page crashed'); failures.push('page crashed'); });
     page.on('pageerror', error => failures.push(error.message));
     page.on('request', request => {
@@ -82,7 +83,17 @@ async function checkIsolated(t, html, edition = 'multi-thread') {
     });
     await page.goto(url);
     assert.equal(await page.evaluate(() => crossOriginIsolated), true);
-    assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), edition);
+    assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), 'multi-thread');
+    const compatibility = engine === webkit && process.platform === 'win32';
+    assert.equal(await page.locator('#runtimeAdvice').isVisible(), compatibility);
+    assert.equal(await page.locator('#portableLink').isVisible(), false);
+    if (compatibility) {
+      const notice = page.locator('#runtimeNotice');
+      assert.match(await notice.innerText(), /標準モード/);
+      await page.locator('#languageButton').tap();
+      assert.match(await notice.innerText(), /single-threaded/i);
+      await page.locator('#languageButton').tap();
+    }
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).tap()]);
     assert.equal(await picker.element().getAttribute('id'), input);
     mark('picked file');
@@ -178,49 +189,3 @@ test('offline WebKit can inspect and export an MP4 larger than the small-file sn
     assert.deepEqual(problems, []);
   } finally { await browser.close(); }
 });
-
-// Diagnostic comparisons for Windows WebKit. The original artifact always runs first.
-test('Isolated loopback, single-threaded control', {timeout: 150000}, async t => {
-  await checkIsolated(t, readFileSync(path.join(root, 'dist/index.html')), 'single-thread');
-});
-function variantBody(body,variant){
- if(!variant||variant==='none')return body
- let data=body.toString()
- const sub=(a,b)=>{
-   if(data.split(a).length!==2)throw new Error(a)
-   data=data.replace(a,()=>b)
- }
- const pre=(a,b)=>sub(a,b+'\n'+a)
- const mark=(find,flag)=>pre(find,"self.postMessage({event:'mark',stage:'"+flag+"'});")
- if(variant.includes('trace')){
-  mark("const factory=typeof createFFmpegCore",'factory')
-  mark("const ffmpeg=await factory",'compiled')
-  mark("const instance=new WebAssembly.Instance(module,imports);",'instantiating')
-  mark("phase='input';",'mounted')
-  mark("let exitCode=0;",'main')
-  mark("phase='output';",'encoded')
-  pre("if(msg.event==='log')","if(msg.event==='mark')console.log('STAGE '+msg.stage);if(msg.id)console.log('STAGE '+msg.ok);")
-  pre("if(worker)worker.terminate();","console.log('STAGE dispose');")
- }
- if(variant.includes('retain')){
-   // Diagnostic only, the whole page is closed at the end of each trial.
-   sub('if(worker)worker.terminate();','if(worker && !outputName.endsWith(".mp4"))worker.terminate();')
- }
- if(variant.includes('cache')){
-   pre('const coreWasmPromises=new Map();','let compiledEncoder;')
-   pre('const wasm=master.slice(),source=',`const compiled = threading==='multi-thread' ? await (compiledEncoder ??= WebAssembly.compile(master)) : null;
-        if(disposed || !isCurrentOperation(operation)) throw new Error('Operation cancelled.');`)
-   sub('id,payload:{wasmBuffer:wasm.buffer,','id,payload:{compiled,wasmBuffer:wasm.buffer,')
-   sub('threaded ? await WebAssembly.compile(wasmView)','threaded ? payload.compiled')
- }
- if(variant.includes('relax')){
-   pre("phase='input';", "if (threaded) await new Promise(resolve => setTimeout(resolve, 500));")
- }
- return Buffer.from(data)
-}
-
-for (const option of ['trace', 'trace-retain', 'trace-cache', 'trace-relax']) {
-  test('Trace the Windows worker lifetime: ' + option, {timeout: 150000}, async t => {
-    await checkIsolated(t, variantBody(readFileSync(path.join(root, 'dist/index.mt.html')), option));
-  });
-}

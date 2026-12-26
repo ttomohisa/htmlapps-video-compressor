@@ -45,6 +45,8 @@ Provide a simple, fully self-contained browser video compressor. A non-expert sh
 ## Compression workspace
 
 The original and encoded videos use the same preview area. Switch between them without discarding the last output. After encoding, show the actual size, target comparison, and Save together. Desktop places export controls beside the video. Mobile stacks them and keeps the main action in reach.
+
+If native playback fails, replace the unusable player with an inline, localized explanation. The compressed file must remain available for saving and sharing. Discard stale preview events and reads after replacing or clearing a result.
 The target field accepts a custom decimal MB value or a 10, 25 or 50 MB shortcut. Choosing a shortcut and typing its value have the same effect. Keep the output format visible and the bitrate, resolution, audio, and naming controls accessible under Advanced settings.
 
 ## Settings
@@ -88,9 +90,9 @@ Place the preview above the size and export controls on narrow screens. Keep adv
 - `scripts/check-source.ps1` passes.
 - `scripts/check-repository.ps1` builds and verifies both standalone variants using the checksum-verified Builder release, and validates staged GitHub Pages ST / MT outputs.
 - Release archive checksum is verified before embedding.
-- Both editions inspect packets with the pinned single-threaded core. The MT edition embeds it separately, enforces isolation even for inspection, and always uses the threaded core for encoding. In the encoder Worker, compile the MT module before starting its thread pool.
+- Both editions inspect packets with the pinned single-threaded core. The MT edition embeds it separately, enforces isolation even for inspection, and uses the threaded core for encoding except on Windows WebKit. On that port, display a localized notice before selection, identify the standard mode in Help and use the embedded ST core for encoding. Never switch engines after starting a job. In the encoder Worker, compile the MT module before starting its thread pool.
 - In Windows WebKit, test both mobile file pickers, replacing the source during analysis and saving a rotated MP4 with audio. Verify packet metadata and inspect the downloaded MP4 even when native playback is unavailable.
-- Retry a job once in a fresh Worker within ten seconds of launch if WebAssembly traps during engine initialization before reading any media, or if the running MT encoder traps on an unreachable instruction. Reuse the original core, file and settings. For compression, show a localized retry status and keep cancellation available. Keep any previous successful output. Other failures do not trigger a restart.
+- Retry a job once in a fresh Worker within ten seconds of launch if WebAssembly traps during engine initialization before reading any media, or if the running MT encoder traps on an unreachable instruction or access to a null reference. Reuse the original core, file and settings. For compression, show a localized retry status and keep cancellation available. Keep any previous successful output. Other failures do not trigger a restart.
 - Both standalone builds resolve all placeholders and embed all runtime assets. The staged Pages MT entry may reference its same-origin isolation helper.
 - CSP includes `connect-src 'none'` and `'wasm-unsafe-eval'`, but not broad `'unsafe-eval'`.
 - Both root HTML files match their respective readable ST and MT files in `dist/` after a normal build.
