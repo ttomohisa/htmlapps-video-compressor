@@ -15,6 +15,8 @@ A single-HTML video compressor that keeps processing inside the browser. It can 
 - [Single-thread / portable demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/)
 - [Multi-thread / isolated demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/mt/)
 
+Both editions read file information with the single-threaded core. The isolated edition includes this core alongside the multi-threaded encoder, adding about 2.8 MB to the HTML. This avoids starting a thread pool or allocating shared memory each time you choose a video. Compression in this edition always uses the multi-threaded encoder. If WebAssembly fails during initialization or hits an unreachable instruction in the threaded encoder in the first ten seconds, the app can retry once with the same settings. It displays a message when compression restarts. You can cancel it at any time.
+
 The Multi-thread demo may reload once on first use to enable cross-origin isolation. Only the GitHub Pages `/mt/` entry loads a same-origin Service Worker helper.
 
 > The app uses `'wasm-unsafe-eval'` to compile its embedded WebAssembly and `connect-src 'none'` to block outgoing connections such as fetch or WebSocket. The Pages MT helper loads under a separate, same-origin script permission.
@@ -30,6 +32,7 @@ The Multi-thread demo may reload once on first use to enable cross-origin isolat
 - Optional audio removal
 - Estimated output size based on the selected output bitrate and duration
 - The app tries to read videos up to 32 MiB into memory at selection time for use with MEMFS. For larger videos or if that read fails, it uses WORKERFS to read the local file as needed.
+- Some browsers let the saved HTML open a file but prevent its worker from reading it. In that case, videos up to 128 MiB can be read by the page and transferred to the worker. For a larger video on an affected browser, use the web version or open the HTML in another browser. Processing stays on your device.
 - Compression can start before the video-bitrate inspection completes; the current settings are used and inspection is stopped safely
 - Choose 10, 25 or 50 MB in the export panel, or enter a custom target size in MB, to set the video bitrate from duration and audio allocation. The result shows how far the actual file is above or below the limit.
 - Preview and save the last successful result even after a failed or cancelled retry. The mobile primary action switches to Save once a result is ready.

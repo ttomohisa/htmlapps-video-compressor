@@ -65,7 +65,8 @@ The target field accepts a custom decimal MB value or a 10, 25 or 50 MB shortcut
 - Cache decompressed WASM bytes on the main thread; transfer a fresh byte copy to each Worker invocation.
 - Concatenate generated Emscripten JavaScript and the app Worker body into one Blob Worker.
 - Snapshot selected inputs up to 32 MiB immediately after selection and supply a fresh transferable byte copy to MEMFS for inspection/compression. This avoids later permission-sensitive Worker FileReaderSync reads.
-- Keep larger inputs and small inputs that cannot be snapshotted on Emscripten WORKERFS under `/workerfs`, without a full input ArrayBuffer/MEMFS copy.
+- Use Emscripten WORKERFS at `/workerfs` for larger inputs or if the initial snapshot failed. This path normally reads only the needed bytes.
+- Before entering the engine, probe a one-byte slice of a local WORKERFS input. If a saved HTML (`file:`) worker reports `NotReadableError` during the probe or while reading the mounted input, allow one page-side read of the selected file up to 128 MiB. Transfer ownership to MEMFS, abort any pending read when the operation retires, and do not retain large buffers between jobs. If the affected file exceeds that safety bound, show the web-version or alternate-browser guidance. Browsers that can use WORKERFS keep the existing size limit.
 - Retire cached input bytes on source replacement/reset; never persist source bytes.
 - Inspection invokes the compact runner with `--inspect-output /inspect.json`; parse measured bitrate, fps, display dimensions, and rotation.
 - Compression invokes the same runner with `--codec h264|vp9`, output settings, and `/output.mp4` or `/output.webm`.
@@ -87,7 +88,9 @@ Place the preview above the size and export controls on narrow screens. Keep adv
 - `scripts/check-source.ps1` passes.
 - `scripts/check-repository.ps1` builds and verifies both standalone variants using the checksum-verified Builder release, and validates staged GitHub Pages ST / MT outputs.
 - Release archive checksum is verified before embedding.
-- In the isolated MT edition, compile the embedded module in the operation Worker before initializing FFmpeg and its thread pool. Test both mobile file pickers in Windows WebKit using a rotated MP4 with audio. Wait for packet data and verify the saved MP4, even when native playback is unavailable.
+- Both editions inspect packets with the pinned single-threaded core. The MT edition embeds it separately, enforces isolation even for inspection, and always uses the threaded core for encoding. In the encoder Worker, compile the MT module before starting its thread pool.
+- In Windows WebKit, test both mobile file pickers, replacing the source during analysis and saving a rotated MP4 with audio. Verify packet metadata and inspect the downloaded MP4 even when native playback is unavailable.
+- Retry a job once in a fresh Worker within ten seconds of launch if WebAssembly traps during engine initialization before reading any media, or if the running MT encoder traps on an unreachable instruction. Reuse the original core, file and settings. For compression, show a localized retry status and keep cancellation available. Keep any previous successful output. Other failures do not trigger a restart.
 - Both standalone builds resolve all placeholders and embed all runtime assets. The staged Pages MT entry may reference its same-origin isolation helper.
 - CSP includes `connect-src 'none'` and `'wasm-unsafe-eval'`, but not broad `'unsafe-eval'`.
 - Both root HTML files match their respective readable ST and MT files in `dist/` after a normal build.

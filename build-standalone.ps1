@@ -72,12 +72,12 @@ function Get-SafeId([string]$Value) {
   return $Value
 }
 
-function Get-GitHubReleasePackage([object]$Dependency) {
+function Get-GitHubReleasePackage([object]$Dependency, [string]$PackageThreading) {
   $repository = [string]$Dependency.repository
   $version = [string]$Dependency.version
   if ([string]::IsNullOrWhiteSpace($version)) { throw "GitHub Release dependencies require version." }
   $tag = "v$version"
-  $releaseAsset = ([string]$Dependency.releaseAsset).Replace("{version}", $version).Replace("{threading}", $Threading)
+  $releaseAsset = ([string]$Dependency.releaseAsset).Replace("{version}", $version).Replace("{threading}", $PackageThreading)
   $checksumsAsset = [string]$Dependency.checksumsAsset
   $sourceAsset = ([string]$Dependency.sourceAsset).Replace("{version}", $version)
   if ([string]::IsNullOrWhiteSpace($repository) -or $repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
@@ -87,7 +87,7 @@ function Get-GitHubReleasePackage([object]$Dependency) {
     throw "GitHub Release dependencies require releaseAsset, checksumsAsset, and sourceAsset."
   }
 
-  $cacheKey = (([string]$Dependency.id) + "-" + ($tag -replace '[^A-Za-z0-9._-]', '-') + "-" + $Threading)
+  $cacheKey = (([string]$Dependency.id) + "-" + ($tag -replace '[^A-Za-z0-9._-]', '-') + "-" + $PackageThreading)
   $packageRoot = Join-Path $CacheRoot $cacheKey
   $extractRoot = Join-Path $packageRoot "extracted"
   $archivePath = Join-Path $packageRoot $releaseAsset
@@ -176,11 +176,11 @@ function Get-GitHubReleasePackage([object]$Dependency) {
   }
 }
 
-function Get-LocalFfmpegPackage([object]$Dependency, [string]$ConfiguredRoot) {
+function Get-LocalFfmpegPackage([object]$Dependency, [string]$ConfiguredRoot, [string]$PackageThreading) {
   if ([string]::IsNullOrWhiteSpace($ConfiguredRoot)) { throw "Local FFmpeg root cannot be empty." }
   $rootPath = if ([System.IO.Path]::IsPathRooted($ConfiguredRoot)) { $ConfiguredRoot } else { Join-Path $Root $ConfiguredRoot }
   $rootPath = [System.IO.Path]::GetFullPath($rootPath)
-  $variantRoot = Join-Path $rootPath $Threading
+  $variantRoot = Join-Path $rootPath $PackageThreading
   if (Test-Path -LiteralPath $variantRoot -PathType Container) { $rootPath = $variantRoot }
   $manifestPath = Join-Path $rootPath "manifest.json"
   foreach ($required in @("ffmpeg.js", "ffmpeg.wasm", "manifest.json")) {
@@ -283,20 +283,31 @@ $ids = @{}
 $assetBundle = [ordered]@{ schemaVersion = 2; dependencies = [ordered]@{} }
 $manifestDependencies = @()
 
-foreach ($dependency in $dependencies) {
-  $id = Get-SafeId ([string]$dependency.id)
+# A packet scan does not need pthreads. Resolve the same verified ST archive for
+# the MT inspector even when building MT alone, never from a previous dist file.
+$bindings = foreach ($dependency in $dependencies) {
+  [pscustomobject]@{ Definition = $dependency; Id = $dependency.id; Mode = $Threading }
+  if ($Threading -eq "multi-thread" -and $dependency.id -eq "ffmpeg-wasm-builder") {
+    [pscustomobject]@{ Definition = $dependency; Id = "ffmpeg-wasm-inspector"; Mode = "single-thread" }
+  }
+}
+
+foreach ($binding in $bindings) {
+  $dependency = $binding.Definition
+  $mode = $binding.Mode
+  $id = Get-SafeId ([string]$binding.Id)
   if ($ids.ContainsKey($id)) { throw "Duplicate dependency id: $id" }
   $ids[$id] = $true
 
   if ([string]$dependency.source -ne "github-release") {
     throw "Unsupported dependency source '$([string]$dependency.source)' for '$id'."
   }
-  $useLocalFfmpeg = $id -eq "ffmpeg-wasm-builder" -and -not [string]::IsNullOrWhiteSpace($LocalFfmpegRoot)
-  $package = if ($useLocalFfmpeg) { Get-LocalFfmpegPackage $dependency $LocalFfmpegRoot } else { Get-GitHubReleasePackage $dependency }
+  $useLocalFfmpeg = $dependency.id -eq "ffmpeg-wasm-builder" -and -not [string]::IsNullOrWhiteSpace($LocalFfmpegRoot)
+  $package = if ($useLocalFfmpeg) { Get-LocalFfmpegPackage $dependency $LocalFfmpegRoot $mode } else { Get-GitHubReleasePackage $dependency $mode }
   $runtimeManifest = Get-Json (Join-Path $package.Root "manifest.json")
-  if ([string]$runtimeManifest.profile -ne "video-compressor" -or [string]$runtimeManifest.runtime.threading -ne $Threading) { throw "FFmpeg runtime profile/threading mismatch." }
+  if ([string]$runtimeManifest.profile -ne "video-compressor" -or [string]$runtimeManifest.runtime.threading -ne $mode) { throw "FFmpeg runtime profile/threading mismatch." }
   if ([string]$runtimeManifest.builderVersion -ne [string]$dependency.version -or -not [bool]$runtimeManifest.runtime.workerFsInput) { throw "FFmpeg runtime version/WORKERFS mismatch." }
-  if ([bool]$runtimeManifest.runtime.requiresSharedArrayBuffer -ne ($Threading -eq "multi-thread")) { throw "FFmpeg runtime SharedArrayBuffer requirement mismatch." }
+  if ([bool]$runtimeManifest.runtime.requiresSharedArrayBuffer -ne ($mode -eq "multi-thread")) { throw "FFmpeg runtime SharedArrayBuffer requirement mismatch." }
   $resolvedSource = if ($useLocalFfmpeg) { "local-build" } else { "github-release" }
   $dependencyAssets = [ordered]@{}
   $manifestAssets = @()
@@ -320,7 +331,7 @@ foreach ($dependency in $dependencies) {
 
     $embeddedBytes = $bytes
     $encoding = "base64"
-    if ($id -eq "ffmpeg-wasm-builder" -and $key -eq "core-wasm") {
+    if ($dependency.id -eq "ffmpeg-wasm-builder" -and $key -eq "core-wasm") {
       Write-Step "Compressing $id/$key with gzip for embedded delivery"
       $embeddedBytes = Compress-GzipBytes $bytes
       $encoding = "gzip-base64"

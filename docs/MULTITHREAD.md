@@ -7,6 +7,8 @@ Both editions use the same checksum-verified FFmpeg WASM Builder v1.10.3 release
 | Single-thread | dist/index.html / video-compressor.html | Direct file:// or HTTP(S); no SharedArrayBuffer or isolation headers |
 | Multi-thread | dist/index.mt.html / video-compressor.mt.html | Secure context (HTTPS or localhost HTTP), SharedArrayBuffer, COOP `same-origin` and COEP `require-corp` |
 
+Both editions use the single-threaded runner to read packets. The MT download includes that verified core alongside the threaded encoder, which avoids allocating shared memory for short inspections. The MT page still requires isolation before reading a file, and every encode there runs with the threaded core. With `-LocalFfmpegRoot`, an MT build requires both package subdirectories.
+
 Each edition has a matching self-extracting HTML and separate dependency/self-extract manifest. Use build-standalone.ps1 -Threading single-thread or -Threading multi-thread if only one edition is needed.
 
 ## GitHub Pages: both editions

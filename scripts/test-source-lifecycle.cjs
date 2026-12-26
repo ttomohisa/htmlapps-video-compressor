@@ -124,11 +124,12 @@ function noWorkerResources(e) {
   assert(![...e.urls.values()].some(value => value.type === 'text/javascript'));
 }
 
-test('MT worker compiles the WASM before starting the thread pool and forwards that module', async () => {
+test('MT encoder compiles the WASM before starting the thread pool and forwards that module', async () => {
   const e = environment({ threading: 'multi-thread' });
   const bytes = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0); // Valid, empty WASM module.
   e.core.resolve(bytes);
-  const loading = e.api.selectFile(e.fixture()); e.metadata(); await flush();
+  await e.ready();
+  const loading = e.api.compress(); await flush();
   const worker = e.workers.at(-1);
   const source = await e.urls.get(worker.url).text();
   const pending = deferred(), events = [], replies = [];
@@ -572,11 +573,74 @@ test('ST keeps input selection available without isolation or SharedArrayBuffer'
   assert.ok(e.api.state.file);
   e.api.clearFile(); await loading;
 });
-test('MT transfers its mode and embedded core source for nested pthread workers', async () => {
+test('MT inspects without shared memory and always encodes with the threaded core', async () => {
   const e = environment({threading:'multi-thread'});
-  await e.ready();
-  assert.equal(e.workers[0].message.payload.threading, 'multi-thread');
-  assert.equal(typeof e.workers[0].message.payload.coreJsText, 'string');
+  const inspector = 'ffmpeg-wasm-inspector', encoder = 'ffmpeg-wasm-builder';
+  const loaded = [];
+  e.context.window.StandaloneAssets = {
+    text: (id, key) => `// ${id}/${key}`,
+    bytesAsync: async id => {
+      loaded.push(id);
+      return Uint8Array.of(id === inspector ? 11 : 22);
+    }
+  };
+  for (const name of ['first.mp4', 'replacement.webm']) {
+    const loading = e.api.selectFile(e.fixture(name)); e.metadata(); await flush();
+    const job = e.workers.at(-1);
+    assert.ok(job.message.payload.args.includes('--inspect-output'));
+    assert.equal(job.message.payload.threading, 'single-thread');
+    assert.equal(job.message.payload.coreJsText, '');
+    assert.equal(new Uint8Array(job.message.payload.wasmBuffer)[0], 11);
+    assert.ok((await e.urls.get(job.url).text()).startsWith('// ' + inspector + '/core-js'));
+    job.reply(e.inspection()); await loading;
+    noWorkerResources(e);
+  }
+  assert.deepEqual(loaded, [inspector], 'do not inflate the encoder just to read packets');
+  const saving = e.api.compress(); await flush();
+  const encoderWorker = e.workers.at(-1);
+  assert.equal(encoderWorker.message.payload.threading, 'multi-thread');
+  assert.equal(encoderWorker.message.payload.coreJsText, '// ' + encoder + '/core-js');
+  assert.equal(new Uint8Array(encoderWorker.message.payload.wasmBuffer)[0], 22);
+  assert.ok((await e.urls.get(encoderWorker.url).text()).startsWith('// ' + encoder + '/core-js'));
+  assert.deepEqual(loaded, [inspector, encoder]);
+  encoderWorker.reply(Uint8Array.of(1, 2, 3).buffer); await saving;
+  noWorkerResources(e);
+});
+
+test('the MT inspection Worker still refuses an unisolated context before core setup', async () => {
+  const e = environment({threading:'multi-thread'});
+  e.core.resolve(Uint8Array.of(0));
+  const opening = e.api.selectFile(e.fixture()); e.metadata(); await flush();
+  const job = e.workers.at(-1), replies = [];
+  const self = { postMessage: msg => replies.push(msg) };
+  vm.runInNewContext(await e.urls.get(job.url).text(), {
+    self, crossOriginIsolated: false, createFFmpegCore: () => assert.fail('unexpected core execution')
+  });
+  await self.onmessage({data: job.message});
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  assert.match(replies[0].error, /cross-origin isolation/);
+  e.api.clearFile(); await opening;
+  noWorkerResources(e);
+});
+
+test('starting an MT encode during ST inspection preparation never revives the retired inspector', async () => {
+  const e = environment({threading:'multi-thread'});
+  const preparing = deferred();
+  e.context.window.StandaloneAssets.bytesAsync = id => id === 'ffmpeg-wasm-inspector'
+    ? preparing.promise : Promise.resolve(Uint8Array.of(33));
+  const opening = e.api.selectFile(e.fixture()); e.metadata(); await flush();
+  assert.equal(e.workers.length, 0);
+  const saving = e.api.compress(); await flush();
+  assert.equal(e.workers.length, 1);
+  const job = e.workers[0];
+  assert.equal(job.message.payload.threading, 'multi-thread');
+  assert.equal(new Uint8Array(job.message.payload.wasmBuffer)[0], 33);
+  preparing.resolve(Uint8Array.of(44)); await opening; await flush();
+  assert.equal(e.workers.length, 1);
+  assert.equal(job.terminated, false);
+  job.reply(Uint8Array.of(1, 2, 3).buffer); await saving;
+  noWorkerResources(e);
 });
 
  
@@ -653,7 +717,7 @@ test('NotReadableError shows a local-file retry hint without losing the technica
 });
 
 test('MEMFS path is implemented in embedded worker without requiring FileReaderSync', () => {
-  assert.match(html, /if\(payload\.inputBytes\)\{[\s\S]*?ffmpeg\.FS\.writeFile\(payload\.inputName,new Uint8Array\(payload\.inputBytes\)\)/);
+  assert.match(html, /if\(payload\.inputBytes\)\{[\s\S]*?ffmpeg\.FS\.writeFile\(payload\.inputName,new Uint8Array\(payload\.inputBytes\),\{canOwn:true\}\)/);
 });
 
 
@@ -976,6 +1040,145 @@ test('replacement clears old source estimates and automatic FPS before early com
   e.api.cancel(); await Promise.all([second, run]);
 });
 
+async function runThrowingWorker(e, fault, duringInit = false) {
+  const job = e.workers.at(-1);
+  const replies = [];
+  const self = { postMessage: msg => replies.push(msg) };
+  vm.runInNewContext(await e.urls.get(job.url).text(), {
+    self, Blob, WebAssembly, crossOriginIsolated: true, SharedArrayBuffer,
+    createFFmpegCore: () => {
+      if (duringInit) throw fault;
+      return { FS: { mkdirTree() {}, writeFile() {} }, callMain() { throw fault; } };
+    }
+  });
+  const payload = { ...job.message.payload, inputBytes: new ArrayBuffer(4) };
+  await self.onmessage({data: { id: job.message.id, payload }});
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  job.onmessage({data:replies[0]});
+  await flush();
+  return replies[0];
+}
+function validCore(e) {
+  e.core.resolve(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
+}
+function unreachableTrap() {
+  const err = new WebAssembly.RuntimeError('Unreachable code should not be executed');
+  // WebKit does not include the message in Error.stack.
+  err.stack = 'task@wasm-function[100]';
+  return err;
+}
+
+for (const threading of ['multi-thread','single-thread']) {
+  test(`${threading} retries a failed Wasm initialization before handing input to the inspector`, async () => {
+    const e = environment({threading});
+    validCore(e);
+    const loading = e.api.selectFile(e.fixture('new.webm')); e.metadata(); await flush();
+    const original = e.workers[0];
+    await runThrowingWorker(e, new WebAssembly.RuntimeError('Out of bounds memory access'), true);
+    assert.equal(e.workers.length, 2);
+    const retry = e.workers[1];
+    assert.ok(original.terminated);
+    assert.equal(retry.message.payload.threading, 'single-thread');
+    assert.deepEqual(retry.message.payload.args, original.message.payload.args);
+    retry.reply(e.inspection(24,2,96,160));
+    await loading;
+    assert.equal(e.api.state.source.fps, 24);
+    assert.equal(e.api.state.source.bitrate, 1800);
+    assert.equal(e.api.state.processing, false);
+    noWorkerResources(e);
+  });
+}
+test('clearing a file during the retry prevents stale metadata and a third inspection', async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e);
+  const loading = e.api.selectFile(e.fixture()); e.metadata(); await flush();
+  await runThrowingWorker(e, new WebAssembly.RuntimeError('Out of bounds memory access'), true);
+  assert.equal(e.workers.length, 2);
+  const retry = e.workers.at(-1);
+  e.api.clearFile(); retry.reply(e.inspection()); await loading;
+  assert.equal(e.api.state.file, null);
+  assert(Number.isNaN(e.api.state.source.bitrate));
+  assert.equal(e.workers.length, 2);
+  noWorkerResources(e);
+});
+test('initialization and execution share one retry per compression', async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e); await e.ready();
+  const run = e.api.compress(); await flush();
+  await runThrowingWorker(e, new WebAssembly.RuntimeError('Out of bounds memory access'), true);
+  assert.equal(e.workers.length, 3);
+  await runThrowingWorker(e, unreachableTrap());
+  assert.equal(e.workers.length, 3);
+  await run;
+  assert.equal(e.api.state.outputFile, null);
+  assert.equal(e.el('progressCard').classList.contains('has-error'), true);
+  noWorkerResources(e);
+});
+
+test('a single early MT encoder trap retries once with the same input and settings in a new Worker', async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e);
+  await e.ready();
+  const run = e.api.compress(); await flush();
+  const first = e.workers.at(-1);
+  first.onmessage({data:{event:'progress',ratio:0.18}});
+  const result = await runThrowingWorker(e, unreachableTrap());
+  assert.match(result.error, /Unreachable code/);
+  const next = e.workers.at(-1);
+  assert.notEqual(first, next);
+  assert.equal(first.terminated, true);
+  assert.equal(next.message.payload.threading, 'multi-thread');
+  assert.deepEqual(next.message.payload.args, first.message.payload.args);
+  assert.equal(next.message.payload.inputFile, first.message.payload.inputFile);
+  assert.equal(e.api.state.processing, true);
+  assert.equal(e.el('progressPercent').textContent, '0%');
+  assert.match(e.el('progressTitle').textContent, /retry/i);
+  e.el('languageButton').click();
+  assert.match(e.el('progressTitle').textContent, /再試行/);
+  first.reply(Uint8Array.of(1).buffer);
+  assert.equal(e.api.state.outputFile, null);
+  next.reply(Uint8Array.of(1,2,3).buffer);
+  await run;
+  assert.equal(e.api.state.outputFile.size, 3);
+  assert.match(e.el('logBox').textContent, /Unreachable code/);
+  noWorkerResources(e);
+});
+for (const action of ['cancel', 'trap']) test(`an MT retry ends on ${action} and never starts a third Worker`, async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e); await e.ready();
+  const run = e.api.compress(); await flush();
+  await runThrowingWorker(e, unreachableTrap());
+  assert.equal(e.workers.length, 3); // packet inspection, first encode, retry
+  const retry = e.workers.at(-1);
+  if (action === 'cancel') {
+    e.api.cancel(); retry.reply(Uint8Array.of(1).buffer);
+  } else await runThrowingWorker(e, unreachableTrap());
+  await run;
+  assert.equal(e.workers.length, 3);
+  assert.equal(e.api.state.processing, false);
+  assert.equal(e.api.state.outputFile, null);
+  assert.equal(e.el('progressCard').classList.contains('has-error'), action === 'trap');
+  noWorkerResources(e);
+});
+for (const [kind,threading,fault] of [
+  ['late failure','multi-thread',unreachableTrap()],
+  ['lookalike text','multi-thread',new Error('unreachable')],
+  ['different Wasm error','multi-thread',new WebAssembly.RuntimeError('out of bounds')],
+  ['portable encode','single-thread',unreachableTrap()]
+]) test(`no automatic retry for ${kind}`, async () => {
+  const e = environment({threading});
+  validCore(e); await e.ready();
+  const run = e.api.compress(); await flush();
+  if (kind === 'late failure') e.context.performance.now = () => 11001;
+  await runThrowingWorker(e, fault);
+  assert.equal(e.workers.length, 2);
+  await run;
+  assert.equal(e.api.state.processing, false);
+  assert.equal(e.el('progressCard').classList.contains('has-error'), true);
+  noWorkerResources(e);
+});
+
 test('switching language during encoding localizes progress without resetting it', async () => {
   const e = environment();
   await e.ready();
@@ -985,4 +1188,268 @@ test('switching language during encoding localizes progress without resetting it
   assert.equal(e.el('progressTitle').textContent, e.api.t('compressing'));
   assert.equal(e.el('progressPercent').textContent, '42%');
   e.api.cancel(); await run;
+});
+
+// A page opened via file: can read a chosen file even when its Blob worker cannot.
+function readerEnvironment(protocol='file:') {
+  const e = environment({threading:'single-thread'});
+  e.context.window.location.protocol = protocol;
+  validCore(e);
+  e.reads = [];
+  e.context.FileReader = class {
+    readAsArrayBuffer(file) { this.file = file; e.reads.push(this); }
+    abort() { this.aborted = true; this.onabort?.(); }
+    finish(bytes) { this.result = bytes; this.onload?.(); }
+  };
+  return e;
+}
+function workerFileError() {
+  return new DOMException('The I/O read operation failed.', 'NotReadableError');
+}
+async function localReadFailure(e, fault=workerFileError(), phase='read') {
+  const job = e.workers.at(-1);
+  const replies = [];
+  const self = { postMessage: msg => replies.push(msg) };
+  let mounted = false;
+  vm.runInNewContext(await e.urls.get(job.url).text(), {
+    self, Blob, WebAssembly,
+    createFFmpegCore: () => ({
+      WORKERFS:{},
+      FS:{
+        mkdirTree() {},
+        mount() { mounted=true; },
+        writeFile() {},
+        readFile() { throw fault; }
+      },
+      callMain() { if (phase === 'read') throw fault; return 0; }
+    })
+  });
+  await self.onmessage({ data: job.message });
+  assert.equal(mounted, !!job.message.payload.inputFile);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  job.onmessage({data:replies[0]});
+  await flush();
+}
+async function readingFile(e, size=34*1024*1024) {
+  const file = e.fixture('camera.mp4', size);
+  const loading = e.api.selectFile(file); e.metadata(); await flush();
+  assert.equal(e.workers.length, 1);
+  assert.equal(e.workers[0].message.payload.inputFile, file);
+  assert.equal(e.reads.length, 0);
+  return {file,loading};
+}
+
+test('file: retries a typed WORKERFS read error once, transfers bytes and never caches the large input', async () => {
+  const e=readerEnvironment();
+  const {file,loading}=await readingFile(e);
+  await localReadFailure(e);
+  assert.equal(e.reads.length,1);
+  assert.equal(e.reads[0].file,file);
+  assert.equal(e.workers[0].terminated,true);
+  const data=new ArrayBuffer(file.size);
+  e.reads[0].finish(data); await flush();
+  assert.equal(e.workers.length,2);
+  const job=e.workers[1];
+  assert.equal(job.message.payload.inputBytes,data);
+  assert.equal(job.message.payload.inputFile,null);
+  assert.equal(e.api.state.inputBytes,null);
+  const self={postMessage:msg=>job.onmessage({data:msg})};
+  let owned=false;
+  vm.runInNewContext(await e.urls.get(job.url).text(), {
+    self, Blob, WebAssembly, createFFmpegCore:()=>({
+      FS:{mkdirTree(){}, writeFile(name,view,opts){ owned=opts?.canOwn===true && view.buffer===data; },
+          readFile(){return new Uint8Array(e.inspection());}},
+      callMain(){return 0;}
+    })
+  });
+  await self.onmessage({data:job.message}); await loading;
+  assert(owned);
+  assert.equal(e.api.state.source.fps,30);
+  const compression=e.api.compress(); await flush();
+  assert.equal(e.reads.length,2);
+  assert.equal(e.workers.length,2);
+  e.reads[1].finish(data); await flush();
+  assert.equal(e.workers.length,3);
+  assert.equal(e.workers.at(-1).message.payload.inputBytes,data);
+  e.workers.at(-1).reply(new Uint8Array([5]).buffer);
+  await compression; noWorkerResources(e);
+  assert(e.api.state.outputUrl);
+});
+
+test('local read fallback is bounded and offers a usable alternative for larger inputs', async () => {
+  const e=readerEnvironment();
+  const {loading}=await readingFile(e,128*1024*1024+1);
+  await localReadFailure(e); await loading;
+  assert.equal(e.workers.length,1);
+  assert.equal(e.reads.length,0);
+  assert.equal(e.el('compressButton').disabled,true);
+  assert.match(e.el('progressDetail').textContent,/web version/i);
+  assert.match(e.el('progressDetail').textContent,/128 MiB/);
+  e.el('languageButton').dispatch('click');
+  assert.match(e.el('progressDetail').textContent,/Web版/);
+  assert.equal(e.el('toastRegion').children.length,0, 'announce the translated error only in the live progress panel');
+  e.api.clearFile();
+  assert.equal(e.el('progressCard').classList.contains('is-visible'),false);
+  noWorkerResources(e);
+});
+
+test('switching or removing a video aborts a pending local read and ignores a late response', async () => {
+  for (const replace of [false,true]) {
+    const e=readerEnvironment();
+    const {loading}=await readingFile(e);
+    await localReadFailure(e);
+    assert.equal(e.reads.length,1);
+    const stale=e.reads[0];
+    if (replace) {
+      const next=e.api.selectFile(e.fixture('new.webm')); e.metadata(); await flush();
+      assert.equal(e.workers.length,2);
+      e.workers.at(-1).reply(e.inspection(60)); await next;
+    } else e.api.clearFile();
+    assert(stale.aborted);
+    stale.finish(new ArrayBuffer(1)); await loading;
+    assert.equal(e.workers.length,replace?2:1);
+    assert.equal(e.api.state.file?.name,replace?'new.webm':undefined);
+    assert.equal(e.reads.length,1);
+    noWorkerResources(e);
+  }
+});
+
+test('cancellation aborts the local read, including a retry while compressing',async()=>{
+  const e=readerEnvironment();
+  const {loading}=await readingFile(e);
+  e.workers[0].reply(e.inspection());await loading;
+  const compression=e.api.compress();await flush();
+  await localReadFailure(e);
+  assert.equal(e.reads.length,1);
+  e.api.cancel();await compression;
+  assert(e.reads[0].aborted);assert.equal(e.api.state.processing,false);
+  assert.equal(e.el('compressButton').disabled,false);
+  assert.equal(e.workers.length,2);noWorkerResources(e);
+});
+
+for (const [label,protocol,error,phase] of [
+  ['hosted input','https:',workerFileError(),'read'],
+  ['message only','file:',new Error('NotReadableError'),'read'],
+  ['output read','file:',workerFileError(),'output'],
+  ['different error','file:',new DOMException('Denied','SecurityError'),'read']
+]) test('do not copy a source on '+label, async()=>{
+  const e=readerEnvironment(protocol);
+  const {loading}=await readingFile(e);
+  await localReadFailure(e,error,phase); await loading;
+  assert.equal(e.reads.length,0);
+  assert.equal(e.workers.length,1);
+  noWorkerResources(e);
+});
+
+test('short reads never start the worker with a truncated input',async()=>{
+  const e=readerEnvironment();
+  const {loading}=await readingFile(e);
+  await localReadFailure(e);
+  assert.equal(e.reads.length,1);
+  e.reads[0].finish(new ArrayBuffer(2));
+  await loading;
+  assert.equal(e.workers.length,1);
+  noWorkerResources(e);
+});
+
+async function probeWorkerFile(e,file,makeError){
+  const job=e.workers[0],seen=[];
+  file.slice=(start,end)=>{seen.push([start,end]);return 'only-byte';};
+  const replies=[];
+  const self={postMessage:reply=>replies.push(reply)};
+  vm.runInNewContext(await e.urls.get(job.url).text(),{
+    self, Blob, WebAssembly,
+    FileReaderSync:class{
+      readAsArrayBuffer(blob){seen.push(blob);if(makeError)throw workerFileError();return new ArrayBuffer(1);}
+    },
+    createFFmpegCore:()=>{
+      seen.push('core');
+      return {FS:{mkdirTree(){},mount(){seen.push('mount');},readFile(){return new Uint8Array(e.inspection());}},
+        WORKERFS:{},callMain(){return 0;}};
+    }
+  });
+  await self.onmessage({ data:job.message });
+  assert.equal(replies.length,1);
+  job.onmessage({data:replies[0]}); await flush();
+  return seen;
+}
+test('a local read failure never starts the engine with an inaccessible file',async()=>{
+  const e=readerEnvironment(), {file,loading}=await readingFile(e);
+  assert.deepEqual(await probeWorkerFile(e,file,true),[[0,1],'only-byte']);
+  assert.equal(e.reads.length,1);
+  e.reads[0].finish(new ArrayBuffer(file.size));
+  await flush();
+  e.workers[1].reply(e.inspection());
+  await loading;
+  noWorkerResources(e);
+});
+test('a readable local file needs just one byte for the preflight and keeps WORKERFS',async()=>{
+  const e=readerEnvironment(), {file,loading}=await readingFile(e,350*1024*1024);
+  assert.deepEqual(await probeWorkerFile(e,file,false),[[0,1],'only-byte','core','mount']);
+  assert.equal(e.reads.length,0);
+  await loading; noWorkerResources(e);
+});
+test('hosted reads do not probe local-file permissions',async()=>{
+  const e=readerEnvironment('https:'), {file,loading}=await readingFile(e);
+  assert.deepEqual(await probeWorkerFile(e,file,true),['core','mount']);
+  assert.equal(e.reads.length,0);
+  await loading; noWorkerResources(e);
+});
+
+test('compression started while inspecting also shows just one persistent local limit notice',async()=>{
+  const e=readerEnvironment();
+  const {loading}=await readingFile(e,140*1024*1024);
+  const encoding=e.api.compress(); await flush();
+  await localReadFailure(e);
+  await Promise.all([loading,encoding]);
+  assert.equal(e.reads.length,0);
+  assert.equal(e.el('compressButton').disabled,true);
+  assert.equal(e.el('mobileCompressButton').disabled,true);
+  assert.equal(e.el('chooseAfterError').hidden,false);
+  assert.match(e.el('progressDetail').textContent,/web version/i);
+  assert.equal(e.el('toastRegion').children.length,0);
+  noWorkerResources(e);
+});
+
+test('a native preview error waits for packet inspection before warning about missing video details', async () => {
+  const e=readerEnvironment();
+  const loading=e.api.selectFile(e.fixture());
+  e.el('sourcePreview').dispatch('error'); await flush();
+  assert.equal(e.el('toastRegion').children.length,0);
+  e.workers[0].reply(e.inspection());
+  await loading;
+  assert.equal(e.api.state.source.duration,10);
+  assert.equal(e.el('toastRegion').children.length,0);
+  noWorkerResources(e);
+});
+test('a native preview failure cannot suggest compression for an inaccessible large source', async () => {
+  const e=readerEnvironment();
+  const loading=e.api.selectFile(e.fixture('long.mp4',129*1024*1024));
+  e.el('sourcePreview').dispatch('error'); await flush();
+  await localReadFailure(e);
+  await loading;
+  assert.equal(e.el('toastRegion').children.length,0);
+  assert.match(e.el('progressDetail').textContent,/128 MiB/);
+  assert.equal(e.el('compressButton').disabled,true);
+  noWorkerResources(e);
+});
+test('missing video details still receive one warning if compression remains available', async () => {
+  const e=readerEnvironment();
+  const loading=e.api.selectFile(e.fixture());
+  e.el('sourcePreview').dispatch('error'); await flush();
+  assert.equal(e.el('toastRegion').children.length,0);
+  e.workers[0].fail('packet inspection failed'); await loading;
+  assert.equal(e.el('toastRegion').children.length,1);
+  assert.equal(e.el('toastRegion').children[0].textContent,e.api.t('metadataFailed'));
+  assert.equal(e.el('compressButton').disabled,false);
+  noWorkerResources(e);
+});
+test('a retired inspection cannot announce a stale preview warning', async () => {
+  const e=readerEnvironment();
+  const loading=e.api.selectFile(e.fixture());
+  e.el('sourcePreview').dispatch('error'); await flush();
+  e.api.clearFile(); await loading;
+  assert.equal(e.el('toastRegion').children.length,0);
+  noWorkerResources(e);
 });

@@ -15,6 +15,30 @@ const {readMp4} = require('../scripts/test-support/timing-readers.js');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'scripts/timing-fixtures/timing-audio-rotated.mp4');
 
+test('MT includes the verified ST inspection core and keeps its own threaded encoder', () => {
+  const readBuild = suffix => {
+    const html = readFileSync(path.join(root, `dist/index${suffix}.html`), 'utf8');
+    const deps = JSON.parse(html.match(/const EMBEDDED_ASSET_BUNDLE=(.+);/)[1]).dependencies;
+    const manifest = JSON.parse(html.match(/const BUILD_MANIFEST=(.+);/)[1]).dependencies;
+    return {deps, manifest};
+  };
+  const st = readBuild(''), mt = readBuild('.mt');
+  const id = 'ffmpeg-wasm-builder', probe = 'ffmpeg-wasm-inspector';
+  assert.equal(st.deps[probe], undefined);
+  assert.ok(mt.deps[probe], 'missing embedded packet inspector');
+  const standalone = st.manifest.find(dep => dep.id === id);
+  const inspector = mt.manifest.find(dep => dep.id === probe);
+  const encoder = mt.manifest.find(dep => dep.id === id);
+  assert.deepEqual(inspector, {...standalone, id: probe});
+  assert.equal(encoder.sourceSha256, inspector.sourceSha256);
+  assert.notEqual(encoder.archiveSha256, inspector.archiveSha256);
+  for (const key of ['core-js', 'core-wasm']) {
+    const item = mt.deps[probe].assets[key];
+    assert.equal(item.base64 === st.deps[id].assets[key].base64, true, key);
+    assert.equal(item.base64 === mt.deps[id].assets[key].base64, false, key);
+  }
+});
+
 test('WebKit inspects and exports the rotated MP4 from both mobile pickers on isolated MT', {timeout: 150000}, async t => {
   const html = readFileSync(path.join(root, 'dist/index.mt.html'));
   const server = createServer((req, res) => {
@@ -90,4 +114,50 @@ test('WebKit inspects and exports the rotated MP4 from both mobile pickers on is
     assert.deepEqual(failures, []);
     await page.close();
   }
+});
+
+test('offline WebKit can inspect and export an MP4 larger than the small-file snapshot', {timeout: 90000}, async t => {
+  const fs = require('node:fs');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bk-mp4-'));
+  const video = path.join(dir, 'larger.mp4');
+  t.after(() => {
+    if (fs.existsSync(video)) fs.unlinkSync(video);
+    fs.rmdirSync(dir);
+  });
+  // A valid ISO BMFF free box exercises the large-file path without a large fixture.
+  const padding = 33 * 1024 * 1024;
+  const free = Buffer.alloc(8);
+  free.writeUInt32BE(padding);
+  free.write('free', 4, 'ascii');
+  fs.copyFileSync(source, video);
+  fs.appendFileSync(video, free);
+  fs.truncateSync(video, fs.statSync(source).size + padding);
+  const browser = await webkit.launch();
+  try {
+    const page = await browser.newPage({
+      ...devices['iPhone 15'], viewport: {width: 390, height: 844},
+      locale: 'en-US', reducedMotion: 'reduce', deviceScaleFactor: 1
+    });
+    const problems = [];
+    page.on('pageerror', e => problems.push(e.message));
+    page.on('request', req => { if (/^https?:/.test(req.url())) problems.push(req.url()); });
+    await page.goto(require('node:url').pathToFileURL(path.join(root, 'dist/index.html')).href);
+    assert.equal(await page.locator('[data-bk-info]').getAttribute('data-variant'), 'single-thread');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#fileFallbackButton').tap()]);
+    await chooser.setFiles(video);
+    await page.waitForFunction(() => {
+      const text = id => document.getElementById(id).textContent;
+      return text('fileResolution').replace(/\s/g, '') === '96×160' && text('fileDuration') === '0:02' &&
+        text('fileFps') === '24.0 fps' && /\d+ kbps/.test(text('fileBitrate'));
+    });
+    assert.equal(await page.locator('#toastRegion .toast').count(), 0, 'no stale preview error after successful inspection');
+    const button = page.locator('#mobileCompressButton');
+    await button.tap();
+    await page.waitForFunction(() => document.body.classList.contains('has-output'));
+    const [saved] = await Promise.all([page.waitForEvent('download'), button.tap()]);
+    const output = readFileSync(await saved.path());
+    assert.equal(readMp4(output).video.durations.length, 48);
+    assert.ok(output.includes(Buffer.from('mp4a')));
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); }
 });

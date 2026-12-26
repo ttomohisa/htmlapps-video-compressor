@@ -2,7 +2,9 @@
 
 ## 1.4.2 - 2026-12-27
 
-- Fix an intermittent page crash while inspecting an MP4 in the multi-threaded edition on Windows WebKit.
+- Read packets with the embedded single-threaded core to prevent page crashes during MP4 inspection and quick replacements in Windows WebKit. The isolated edition keeps its multi-threaded encoder, adding about 2.8 MB to the MT download. The portable edition still bundles just one core.
+- Recover once from a Wasm initialization trap or an early unreachable instruction in the multi-thread encoder. Show when compression is retrying and keep cancellation available. Keep the original WebKit diagnostic in the log.
+- Recover from local WebKit worker read failures with a cancellable, size-bounded transfer from the page. Offer alternatives for affected files over 128 MiB. Wait for packet inspection before declaring metadata unavailable. Test saved HTML using a real MP4 above the 32 MiB snapshot boundary.
 - Check startup order and run the built app in WebKit with a rotated video. Test both mobile pickers and the saved MP4, including its audio track and frame timing.
 
 ## 1.4.1 - 2026-12-25

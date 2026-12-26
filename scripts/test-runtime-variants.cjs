@@ -12,14 +12,19 @@ test('normal build creates both modes and separate manifest/root names',()=>{
  for(const name of ['index.mt.html','dependency-manifest.mt.json','video-compressor.mt.html','index.mt.self-extract.html'])assert.ok(b.includes(name),name);
  assert.match(b,/\$Threading -eq "all"/);
 });
-test('variant cache and embedded manifest cannot mix ST and MT',()=>{
+test('the package mode selects the archive, cache and runtime checks independently of the page edition',()=>{
  const b=read('build-standalone.ps1');
- assert.match(b,/\$cacheKey.*\$Threading/);
- assert.match(b,/runtime.threading -ne \$Threading/);
+ assert.match(b,/\$cacheKey.*\$PackageThreading/);
+ assert.match(b,/\$releaseAsset = .*"\{threading\}", \$PackageThreading/);
+ assert.match(b,/Get-GitHubReleasePackage \$dependency \$mode/);
+ assert.match(b,/Get-LocalFfmpegPackage \$dependency \$LocalFfmpegRoot \$mode/);
+ assert.match(b,/Id = "ffmpeg-wasm-inspector"; Mode = "single-thread"/);
+ assert.match(b,/runtime\.threading -ne \$mode/);
  assert.match(b,/threading = \$Threading/);
 });
 test('worker guards MT and uses embedded core Blob for nested workers',()=>{
  const s=read('src/index.template.html');
+ assert.match(s,/payload.edition==='multi-thread'&&\(!globalThis.crossOriginIsolated/);
  assert.match(s,/payload.threading==='multi-thread'/);
  assert.match(s,/mainScriptUrlOrBlob:new Blob\(\[payload.coreJsText\]/);
 });
