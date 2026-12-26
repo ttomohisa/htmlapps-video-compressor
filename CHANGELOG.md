@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.2 - 2026-12-27
+
+- Read packets with the embedded single-threaded core to prevent page crashes during MP4 inspection and quick replacements in Windows WebKit. The isolated edition keeps its multi-threaded encoder, adding about 2.8 MB to the MT download. The portable edition still bundles just one core.
+- On Windows WebKit, announce standard mode and use the same single-threaded core for encoding to prevent page termination after compression. Keep isolation checks and test both Windows WebKit and Chromium.
+- Recover once from a Wasm initialization trap or an early multi-thread encoder trap (unreachable instruction or null reference). Show when compression is retrying and keep cancellation available. Keep the original WebKit diagnostic in the log.
+- Recover from local WebKit worker read failures with a cancellable, size-bounded transfer from the page. Offer alternatives for affected files over 128 MiB. Wait for packet inspection before declaring metadata unavailable. Test saved HTML using a real MP4 above the 32 MiB snapshot boundary.
+- Fix MP4 previews in Linux WebKit for outputs from 2 to 16 MiB. If native playback fails, explain how to view the saved result. Keep Save and Share independent of preview support.
+- Check startup order and run the built app in WebKit with a rotated video. Test both mobile pickers and the saved MP4, including its audio track and frame timing.
+
 ## 1.4.1 - 2026-12-25
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.

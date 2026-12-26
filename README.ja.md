@@ -8,6 +8,10 @@
 
 動画をアップロードせず、ブラウザ内だけで圧縮する単一HTMLアプリです。互換性を優先する **H.264 / AAC の MP4** と、より小さいファイルを狙う **VP9 / Opus の WebM** を選べます。FFmpegエンジンは [`htmlapps-ffmpeg-wasm-builder`](https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder) が生成する、Single-thread版とMulti-thread版を持つFFmpeg 9 compact WebAssemblyを使用します。
 
+ファイル情報の読み取りには、どちらの版でも単一スレッドのエンジンを使います。高速版は選び直すたびに共有メモリを確保せずに済むよう、このエンジンも同梱しています。HTMLの容量は約2.8 MB増えます。高速版では通常、複数のスレッドで圧縮します。Windows版WebKitでは圧縮完了後にページが閉じることがあるため、選択前に案内を表示し、同梱の単一スレッドのエンジンで圧縮します。処理に時間がかかる場合があります。高速版の起動には引き続きCOOP、COEPとSharedArrayBufferが必要です。
+
+開始から10秒以内にエンジンの初期化中や高速版の変換中に特定のWebAssembly実行エラーが起きた場合、同じ設定で一度だけ再試行します。圧縮の再試行中は画面にお知らせを表示します。再試行中も中止できます。
+
 ![アプリ画面](docs/preview.png)
 
 ## 🚀 デモ
@@ -30,6 +34,7 @@
 - オーディオ削除
 - 選択した出力ビットレートと動画時間から圧縮後サイズを概算
 - 32 MiB以下の動画は選択時にメモリへ読み込み、MEMFSで処理。より大きな動画や選択時に読み込めなかった動画は、WORKERFSで必要な部分を参照
+- 保存したHTMLでブラウザが動画を開けても、圧縮処理からファイルを読み取れない場合があります。この場合は128 MiBまで、画面側で読み込んで処理に渡します。それより大きな動画で案内が表示された場合は、Web版か別のブラウザをお試しください。動画は端末内で処理します。
 - 映像ビットレートの解析完了を待たずに圧縮可能。現在の設定を使い、解析は安全に中断
 - 書き出し欄で10・25・50 MBを選ぶか、目標ファイルサイズを直接入力すると、音声トラックの有無と動画の長さに合わせて映像ビットレートを自動調整。圧縮後に上限との差を表示します。
 - 再圧縮を中止した場合や失敗した場合も、直前の結果をプレビュー・保存できます。スマートフォンの下部ボタンは圧縮完了後に「保存」に切り替わります。
@@ -157,9 +162,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## アプリのリリース
 
-配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.1.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.1.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
+配布用HTMLは [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases) から入手できます。たとえば `htmlapps-video-compressor-v1.4.2.html` はダウンロード後に直接開けます。`htmlapps-video-compressor-v1.4.2.mt.html` はクロスオリジン分離を有効にしたホストで使用します。各版に自己展開版の `.self-extract.html` もあります。ZIPには両方のビルド、マニフェスト、ライセンス表記が含まれます。ダウンロードしたファイルは `SHA256SUMS.txt` で検証できます。
 
-リリースするには `app.config.json` の `version` を更新し（今回は `1.4.0` から `1.4.1`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.1`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
+リリースするには `app.config.json` の `version` を更新し（今回は `1.4.1` から `1.4.2`）、変更を `main` にマージします。バージョンが変わるpushを受けると、自動検証が通った後、そのpushのコミットにタグ（例：`v1.4.2`）を付けて配布ファイルを公開します。公開に失敗した場合は、GitHub Actionsで同じワークフロー実行を再実行してください。
 
 ## ライセンス
 
@@ -170,6 +175,8 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 ## 入力切り替えの回帰テスト
 
 PowerShellに加えてNode.js 22以降を用意してください。`node scripts/test-source-lifecycle.cjs` でテンプレートのテストを実行できます。HTMLのパスを引数に渡すと通常版の生成物も確認できます。`scripts/check-repository.ps1` はテンプレートを検査し、両方のスレッド構成をビルドして、生成HTMLのテストと各ルート配布HTMLとの一致確認を行います。テンプレートを変更したら `build-standalone.ps1` で配布HTMLを再生成してください。
+
+プルリクエストではWindows上でPlaywright 1.58.2と付属のWebKitを使い、`node --test tests/webkit-compression.cjs` も実行します。手元で試す場合はビルド後にこのテスト用ツールを別途インストールしてください。クロスオリジン分離を有効にしたローカルサーバーでMT版を開き、スマホ幅の2種類の選択ボタンから回転情報付きのMP4を読み込んで、保存した動画を検査します。iPhone実機やOSの共有画面は対象外です。
 
 実際のアプリスクリプトを使い、DOM・動画イベント・Worker通信・タイマー・埋め込みコア準備だけをテスト用に制御します。架空の小さなファイル情報と出力バイト列で、入力の切り替え・削除、古いコールバック、キャンセル直後の再試行、リソース解放、H.264/VP9の引数と出力名を確認します。動画のデコードやWASM実行は行いません。ブラウザー、実動画、オフライン、保存・共有、モバイルの手動確認は `VERIFY_OFFLINE.md` に従って別途行ってください。
 

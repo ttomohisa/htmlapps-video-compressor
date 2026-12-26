@@ -15,6 +15,8 @@ A single-HTML video compressor that keeps processing inside the browser. It can 
 - [Single-thread / portable demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/)
 - [Multi-thread / isolated demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/mt/)
 
+Both editions read file information with the single-threaded core. The isolated edition includes this core alongside the multi-threaded encoder, adding about 2.8 MB to the HTML. This avoids starting a thread pool or allocating shared memory each time you choose a video. Compression normally uses the multi-threaded encoder. On Windows WebKit, releasing it can close the page before you save. A notice explains that the app uses its built-in single-threaded encoder on this port. Compression can take longer. The isolated edition still requires COOP, COEP and SharedArrayBuffer. If WebAssembly fails during initialization or hits an unreachable instruction or a null reference in the threaded encoder in the first ten seconds, the app can retry once with the same settings. It displays a message when compression restarts. You can cancel it at any time.
+
 The Multi-thread demo may reload once on first use to enable cross-origin isolation. Only the GitHub Pages `/mt/` entry loads a same-origin Service Worker helper.
 
 > The app uses `'wasm-unsafe-eval'` to compile its embedded WebAssembly and `connect-src 'none'` to block outgoing connections such as fetch or WebSocket. The Pages MT helper loads under a separate, same-origin script permission.
@@ -30,6 +32,7 @@ The Multi-thread demo may reload once on first use to enable cross-origin isolat
 - Optional audio removal
 - Estimated output size based on the selected output bitrate and duration
 - The app tries to read videos up to 32 MiB into memory at selection time for use with MEMFS. For larger videos or if that read fails, it uses WORKERFS to read the local file as needed.
+- Some browsers let the saved HTML open a file but prevent its worker from reading it. In that case, videos up to 128 MiB can be read by the page and transferred to the worker. For a larger video on an affected browser, use the web version or open the HTML in another browser. Processing stays on your device.
 - Compression can start before the video-bitrate inspection completes; the current settings are used and inspection is stopped safely
 - Choose 10, 25 or 50 MB in the export panel, or enter a custom target size in MB, to set the video bitrate from duration and audio allocation. The result shows how far the actual file is above or below the limit.
 - Preview and save the last successful result even after a failed or cancelled retry. The mobile primary action switches to Save once a result is ready.
@@ -155,9 +158,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## App releases
 
-Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.1.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.1.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.2.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.2.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
 
-To release, bump `version` in `app.config.json` (for this release, `1.4.0` to `1.4.1`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.1`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+To release, bump `version` in `app.config.json` (for this release, `1.4.1` to `1.4.2`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.2`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
 
 ## License
 
@@ -168,6 +171,8 @@ The generated app also exposes the Builder version and corresponding-source link
 ## Source lifecycle regression checks
 
 Install Node.js 22 or newer in addition to PowerShell. Run `node scripts/test-source-lifecycle.cjs` for the source checks, or pass an HTML path to check a readable standalone build. `scripts/check-repository.ps1` tests the template, builds both editions, tests the generated HTML, and compares each readable build with its root copy. Rebuild with `build-standalone.ps1` after changing the template.
+
+The pull request checks also run `node --test tests/webkit-compression.cjs` on Windows with Playwright 1.58.2 and its WebKit browser. After building, install those test tools separately to run the same check locally. It opens the isolated MT build on loopback, selects a rotated MP4 from each mobile picker and checks the saved file. This tests a simulated mobile viewport. It does not test an iPhone or the native share sheet.
 
 The tests execute the actual inline app with controlled DOM/media events, Worker messages, timers and embedded-core preparation. Tiny fictional file metadata and output bytes cover selection replacement/removal, stale callbacks, cancel/retry, resource disposal, H.264/VP9 arguments and output naming. They do not decode video, instantiate WASM, or replace the manual browser, real-video, offline, save/share and mobile checks in `VERIFY_OFFLINE.md`.
 
