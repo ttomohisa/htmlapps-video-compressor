@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 - 2026-12-27
+
+- Fix an intermittent page crash while inspecting an MP4 in the multi-threaded edition on Windows WebKit.
+- Check startup order and run the built app in WebKit with a rotated video. Test both mobile pickers and the saved MP4, including its audio track and frame timing.
+
 ## 1.4.1 - 2026-12-25
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.

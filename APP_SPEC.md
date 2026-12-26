@@ -87,6 +87,7 @@ Place the preview above the size and export controls on narrow screens. Keep adv
 - `scripts/check-source.ps1` passes.
 - `scripts/check-repository.ps1` builds and verifies both standalone variants using the checksum-verified Builder release, and validates staged GitHub Pages ST / MT outputs.
 - Release archive checksum is verified before embedding.
+- In the isolated MT edition, compile the embedded module in the operation Worker before initializing FFmpeg and its thread pool. Test both mobile file pickers in Windows WebKit using a rotated MP4 with audio. Wait for packet data and verify the saved MP4, even when native playback is unavailable.
 - Both standalone builds resolve all placeholders and embed all runtime assets. The staged Pages MT entry may reference its same-origin isolation helper.
 - CSP includes `connect-src 'none'` and `'wasm-unsafe-eval'`, but not broad `'unsafe-eval'`.
 - Both root HTML files match their respective readable ST and MT files in `dist/` after a normal build.
