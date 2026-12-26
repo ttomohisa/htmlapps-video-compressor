@@ -15,7 +15,7 @@ A single-HTML video compressor that keeps processing inside the browser. It can 
 - [Single-thread / portable demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/)
 - [Multi-thread / isolated demo (GitHub Pages)](https://ttomohisa.github.io/htmlapps-video-compressor/mt/)
 
-Both editions read file information with the single-threaded core. The isolated edition includes this core alongside the multi-threaded encoder, adding about 2.8 MB to the HTML. This avoids starting a thread pool or allocating shared memory each time you choose a video. Compression normally uses the multi-threaded encoder. On Windows WebKit, releasing it can close the page before you save. A notice explains that the app uses its built-in single-threaded encoder on this port. Compression can take longer. The isolated edition still requires COOP, COEP and SharedArrayBuffer. If WebAssembly fails during initialization or hits an unreachable instruction or a null reference in the threaded encoder in the first ten seconds, the app can retry once with the same settings. It displays a message when compression restarts. You can cancel it at any time.
+Both editions read file information with the single-threaded core. The isolated edition includes this core alongside the multi-threaded encoder, adding about 2.8 MB to the HTML. This avoids starting a thread pool or allocating shared memory each time you choose a video. Compression normally uses the multi-threaded encoder. On Windows and Linux WebKit, the app announces standard mode before file selection and uses its single-threaded encoder for stable compression and restarts. Compression can take longer. Windows WebKit can briefly reuse an idle Worker when switching between small videos. Each video gets its own processing environment. The isolated edition still requires COOP, COEP and SharedArrayBuffer. If certain WebAssembly errors interrupt startup, video inspection or compression in the first ten seconds, the app can retry the affected step once with the same settings. Choosing another video cancels the previous attempt. The app displays a message when compression restarts. You can cancel it at any time. If the second inspection also stops early on Windows WebKit, the app can read video details directly from supported MP4 and WebM files up to 32 MiB. It uses the local copy already in memory.
 
 The Multi-thread demo may reload once on first use to enable cross-origin isolation. Only the GitHub Pages `/mt/` entry loads a same-origin Service Worker helper.
 
@@ -158,9 +158,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## App releases
 
-Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.2.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.2.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.3.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.3.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
 
-To release, bump `version` in `app.config.json` (for this release, `1.4.1` to `1.4.2`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.2`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+To release, bump `version` in `app.config.json` (for this release, `1.4.2` to `1.4.3`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.3`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
 
 ## License
 
