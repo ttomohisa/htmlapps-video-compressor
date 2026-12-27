@@ -31,6 +31,10 @@ powershell -ExecutionPolicy Bypass -File scripts/verify-self-extract.ps1 -Path d
 11. Confirm the Help dialog shows the embedded Builder version. The corresponding-source link is allowed as explicit user navigation; compression itself must not request it.
 12. Reconnect, clear DevTools Network, and compress again. Confirm there are no HTTP(S) requests for the engine, input, or output.
 
+For save recovery, save a completed MP4 twice from the open result and check that the files have identical contents. Repeat once with a new selection immediately after requesting the download. Confirm that the first video is the one saved. If a download is interrupted, request it again from the original result before closing the tab.
+
+The source lifecycle tests also simulate consecutive encoder interruptions. Check that no extra encode or download starts on its own. When **Retry compression** appears, verify keyboard focus, the next **Choose another** action and a fresh attempt with the same source and current settings. With an earlier result, check that Save still refers to that result.
+
 A selected local video can appear as a `blob:` resource. That is an in-memory object URL, not an upload.
 
 ## Mobile check

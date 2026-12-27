@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.5 - 2026-12-27
+
+- Offer **Retry compression** after the automatic retry encounters another recoverable interruption. Keep the video, settings, diagnostics and any earlier successful result. Keyboard users can retry or choose another video from the error card.
+- Give each save request its own temporary URL. Clearing the preview no longer revokes a download URL. If the browser interrupts the transfer, choose **Save** again while the result is open.
+- Clear earlier notices when a new job begins so a previous success message cannot remain beside a new failure.
+- Let video details wrap into fewer columns on narrow screens when text is enlarged.
+
 ## 1.4.4 - 2026-12-27
 
 - Make repeated WebM selection more reliable in Linux WebKit. When the video timing and dimensions agree with the preview, read video details from the existing small-file copy without starting an inspection Worker. Compression and saving use the same local engine as before.

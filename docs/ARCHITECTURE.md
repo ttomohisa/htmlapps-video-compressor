@@ -29,6 +29,7 @@
 12. The output file is read from MEMFS, returned as a transferable buffer, and converted to a Blob/File for preview/save/share.
     Linux WebKit can fail to play a Blob URL for an MP4 after source inspection, even when the downloaded bytes play correctly. For MP4 results from 2 through 16 MiB on this port, read a data URL for the player alone. Bound this additional copy, fall back to the original Blob URL on error, and abort pending reads on reset. Downloads and sharing always use the original bytes. A native playback error must never be reported as a compression failure.
 13. The Worker is terminated after completion or cancellation.
+14. Save and the download fallback for Share create a separate Blob URL for the current output File. Its hidden link is removed on the next task. The URL is revoked after 30 seconds to allow the browser to take the request, independently of preview cleanup. A synchronous failure releases the link and URL immediately. An anchor download provides no completion or cancellation event to the page. The notice confirms only that a request was made, and the user can use Save again while the output is available.
 
 ## Why no `importScripts()`
 
@@ -70,7 +71,7 @@ During rapid replacements with valid inputs, Windows WebKit reported traps durin
 - The packet reader can retry an out-of-bounds memory access. On Windows and Linux WebKit, it can also retry an `Aborted()` trap or a null reference.
 - The MT encoder can retry an unreachable instruction or null reference. On Windows and Linux WebKit, the standard encoder can retry either of those or an out-of-bounds memory access.
 
-Only the affected operation restarts. A decoder error or a message alone cannot trigger this retry. The page disposes the Worker before retrying once in a fresh Worker with the same core. It reuses the same file and arguments and retains the first diagnostic. The ten-second window limits repeated work. It includes startup and begins when the app launches each scan or compression job. Cancelling retires the operation, including any replacement Worker. A second failure never launches another Worker. Input, CSP and other decoder or encoder errors follow the normal failure path.
+Only the affected operation restarts. A decoder error or a message alone cannot trigger this retry. The page disposes the Worker before retrying once in a fresh Worker with the same core. It reuses the same file and arguments and retains the first diagnostic. The ten-second window limits repeated work. It includes startup and begins when the app launches each scan or compression job. Cancelling retires the operation, including any replacement Worker. A second failure stops the operation. When the replacement encoder reports another recoverable interruption, show a localized retry button and describe which result Save will download. Move focus to that button only when focus was on the compression actions or returned to the document body. Selecting Retry compression starts a new operation with the current settings. It has the same cancellation and automatic retry limits. Input, CSP and other decoder or encoder errors follow the normal failure path.
 
 ### WebM selection on Linux WebKit
 

@@ -115,14 +115,21 @@ async function checkIsolated(t, engine) {
     assert(!await page.locator('#progressCard').evaluate(el => el.classList.contains('has-error')),
       await page.locator('#logBox').textContent());
     mark('output ready');
+    const previewUrl = await page.locator('#resultPreview').getAttribute('src');
     const [download] = await Promise.all([page.waitForEvent('download'), action.tap()]);
     mark('downloaded');
+    assert.notEqual(download.url(), previewUrl, 'preview cleanup cannot revoke the download URL');
     const output = readFileSync(await download.path());
     const video = readMp4(output).video;
     assert.equal(video.durations.length, 48);
     assert.ok(video.durations.every(duration => duration > 0));
     assert.equal(video.duration / video.timescale, 2);
     assert.ok(output.includes(Buffer.from('mp4a')), 'AAC audio track');
+    const [repeat] = await Promise.all([page.waitForEvent('download'), action.tap()]);
+    assert.notEqual(repeat.url(), download.url(), 'a new request gets its own URL');
+    assert.equal(repeat.suggestedFilename(), download.suggestedFilename());
+    assert.deepEqual(readFileSync(await repeat.path()), output, 'Save again uses the same result');
+    mark('saved again');
     // Start another inspection in the same tab after the previous Worker exits.
     await page.locator('#sourceToggle').tap();
     const [replacement] = await Promise.all([
@@ -138,6 +145,21 @@ async function checkIsolated(t, engine) {
         /\d+ kbps/.test(get('fileBitrate').textContent) && !get('compressButton').disabled;
     });
     assert.equal(await page.locator('#resultToggle').isDisabled(), true);
+    if (input === 'fileFallbackInput') await page.locator('#languageButton').tap();
+    await page.setViewportSize({width: 320, height: 640});
+    const wrap = await page.locator('.file-info-grid').first().evaluate(grid => {
+      const cells = Array.from(grid.children);
+      const columns = () => new Set(cells.map(el => el.getBoundingClientRect().left)).size;
+      const normal = columns();
+      const sizes = [grid, ...grid.querySelectorAll('*')].map(el => [el, parseFloat(getComputedStyle(el).fontSize)]);
+      for (const [el, px] of sizes) el.style.fontSize = (px * 2) + 'px';
+      return {
+        normal, enlarged: columns(),
+        fits: cells.every(el => el.scrollWidth <= el.clientWidth + 1)
+      };
+    });
+    assert.equal(wrap.normal, 3, 'keep the compact three-column layout at the default text size');
+    assert.ok(wrap.enlarged < 3 && wrap.fits, 'file labels and values reflow at double text size');
     assert.deepEqual(failures, []);
     mark('replacement ready');
     await page.close();
