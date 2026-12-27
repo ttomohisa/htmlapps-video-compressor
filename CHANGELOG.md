@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4 - 2026-12-27
+
+- Make repeated WebM selection more reliable in Linux WebKit. When the video timing and dimensions agree with the preview, read video details from the existing small-file copy without starting an inspection Worker. Compression and saving use the same local engine as before.
+- Leave ambiguous track numbers, custom track timing, laced blocks and invisible frames to the full inspector.
+- Handle two more early WebAssembly interruptions on Windows and Linux WebKit. Inspection and compression can each restart once with the selected file and settings. Cancellation still stops the active attempt.
+
 ## 1.4.3 - 2026-12-27
 
 - Restore video details after WebAssembly interrupts a quick change from WebM to MP4 in Windows WebKit. Recover from a similar interruption during standard compression on Windows and Linux WebKit. Each affected step can retry once in a fresh Worker within the first ten seconds.
