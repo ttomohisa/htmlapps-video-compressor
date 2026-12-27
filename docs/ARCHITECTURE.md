@@ -15,13 +15,13 @@
 
 1. The inline loader decodes the embedded core JavaScript and compressed WASM bytes.
 2. The main thread caches decompressed WASM separately for each core on first use. An MT page inflates the encoder only when the user starts compression. The ST page reuses one core for both operations.
-3. Each inspection/compression operation creates a dedicated classic Worker and receives a transferable copy of the cached WASM bytes.
+3. An engine-based inspection or compression uses a classic Worker with a transferable copy of the cached WASM bytes.
 4. The generated Emscripten `ffmpeg.js` and the app Worker body are placed in the same Blob.
 5. For source videos up to 32 MiB, the main thread immediately reads an ArrayBuffer when the file is selected, then transfers a fresh copy to each Worker and writes it to MEMFS. This avoids later permission-sensitive `FileReaderSync` reads against an external file handle. Larger files and snapshot failures use the Emscripten WORKERFS mount under `/workerfs` by default.
 
    In some WebKit builds a `file:` page can read a user-selected file while its Blob worker receives a `NotReadableError`. The local Worker checks the first byte with `FileReaderSync` before initializing the core for a WORKERFS job. This keeps a file access error out of the running decoder. Only a typed read failure during the probe or input processing enables a local retry. A weak set tracks the affected File object. The page reads at most 128 MiB for a job, checks the byte count, and transfers its ArrayBuffer to the Worker. MEMFS takes ownership of this buffer (`canOwn`). No large input buffer is cached. Replacing, clearing or cancelling the operation aborts an active FileReader. Affected larger inputs receive specific guidance without allocating a full buffer. Hosted pages and normal WORKERFS jobs retain the existing file size limit.
 6. Repeated short-lived shared WASM heaps could crash Windows WebKit while reading MP4 metadata. Both editions inspect packets with a fresh ST core and filesystem for every request. Only MT encoding starts a pthread pool. Both Workers await `WebAssembly.compile` before starting FFmpeg. Both cores use embedded `wasmBinary`, a direct `instantiateWasm` callback and no runtime fetch.
-7. Inspection runs the compact public-libav runner with `--inspect-output /inspect.json`. The runner reads container/stream packets and reports actual video packet bytes, duration, average video bitrate, fps, coded/display dimensions, and display-matrix rotation.
+7. Full inspection runs the compact public-libav runner with `--inspect-output /inspect.json`. The runner reads container/stream packets and reports actual video packet bytes, duration, average video bitrate, fps, coded/display dimensions, and display-matrix rotation.
 8. Once source metadata and any small-video snapshot have settled, both Compress actions are enabled independently of ongoing packet inspection. The codec/dimension-aware recommendation initializes the editable output bitrate; a completed inspection can refine it. Starting compression while inspection is pending retires the inspection operation and its Worker and uses the currently visible settings without letting stale callbacks overwrite them. A user override remains preserved when inspection or fallback completes.
 9. Compression runs the encoder from the selected edition with `--codec h264` to `/output.mp4` or `--codec vp9` to `/output.webm`, plus resize/fps/bitrate/speed/audio arguments.
 10. If the source contains a display matrix, autorotation is applied in the video filter graph before resize. The output therefore contains correctly oriented pixels rather than relying on copied rotation metadata.
@@ -67,10 +67,16 @@ The Save click handler explicitly requests normal download feedback. Share's uns
 During rapid replacements with valid inputs, Windows WebKit reported traps during initialization and occasionally during packet inspection. Linux WebKit also reported traps during compression. Recovery requires a typed `WebAssembly.RuntimeError` in the relevant phase.
 
 - Initialization before mounting the input can retry in either edition.
-- The packet reader can retry an out-of-bounds memory access. On Windows and Linux WebKit, it can also retry an `Aborted()` trap observed while replacing a video.
-- The MT encoder can retry an unreachable instruction or null reference. The standard encoder uses that rule only on Windows and Linux WebKit.
+- The packet reader can retry an out-of-bounds memory access. On Windows and Linux WebKit, it can also retry an `Aborted()` trap or a null reference.
+- The MT encoder can retry an unreachable instruction or null reference. On Windows and Linux WebKit, the standard encoder can retry either of those or an out-of-bounds memory access.
 
 Only the affected operation restarts. A decoder error or a message alone cannot trigger this retry. The page disposes the Worker before retrying once in a fresh Worker with the same core. It reuses the same file and arguments and retains the first diagnostic. The ten-second window limits repeated work. It includes startup and begins when the app launches each scan or compression job. Cancelling retires the operation, including any replacement Worker. A second failure never launches another Worker. Input, CSP and other decoder or encoder errors follow the normal failure path.
+
+### WebM selection on Linux WebKit
+
+A rapid switch from MP4 to WebM can close the page inside the inspection Worker on Linux WebKit. The page cannot retry a closed process. Before starting that Worker, try the bounded WebM reader described below on the existing snapshot (up to 32 MiB). This path requires native metadata, matching dimensions and a duration difference of at most one frame, capped at 50 ms to allow for audio padding. Other containers, missing metadata and mismatches use the normal packet inspector.
+
+Check track numbers and timing before counting frames. A [block header](https://www.matroska.org/technical/notes.html#block-structure) must describe one visible frame. Reject duplicate track numbers, time offsets and track-specific clock scales. Only video block bytes contribute to the measured bitrate. The encoder still receives a fresh copy of the original bytes. MT isolation, the UI and file handling are unchanged.
 
 ### Packet tables after two interrupted reads
 
