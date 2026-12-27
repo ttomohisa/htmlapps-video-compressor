@@ -45,7 +45,8 @@ function environment(options = {}) {
     getAttribute(k) { return this.attributes.get(k); }
     removeAttribute(k) { this.attributes.delete(k); if (k === 'src') this.src = ''; }
     append(...x) { this.children.push(...x); }
-    remove() {} load() {}
+    replaceChildren(...x) { this.children = x; }
+    remove() { this.removed = true; } load() {}
     pause() { this.pauses = (this.pauses || 0) + 1; }
     play() { return Promise.resolve(); }
     scrollIntoView() {} getBoundingClientRect() { return { height: 40, top: 0 }; }
@@ -422,6 +423,7 @@ for (const codec of ['h264', 'vp9']) for (const language of ['en', 'ja']) {
     assert.equal(e.el('toastRegion').children.at(-1).textContent,
       language === 'ja' ? '圧縮結果のファイル名を変更しました。' : 'Result file renamed.');
     e.el('downloadButton').click(); assert.equal(e.context.document.body.children.at(-1).download, name + ext);
+    finishDownloadTimers(e);
     let shared; e.context.navigator.canShare = () => true; e.context.navigator.share = async data => { shared = data; };
     await e.api.share(); assert.equal(shared.files[0], file); assert.equal(shared.title, name + ext);
     e.el('renameButton').click(); assert.equal(e.el('renameInput').value, name);
@@ -497,20 +499,71 @@ for (const action of ['clear', 'replace', 'recompress']) {
     const before = resultSnapshot(e); submitRename(e, 'stale'); assertOutputUnchanged(e, before);
   });
 }
-for (const language of ['en', 'ja']) test(`Save click emits one download-start message: ${language}`, async () => {
+function finishDownloadTimers(e) {
+  for (const [id, timer] of e.timers) {
+    if (timer.ms === 0 || timer.ms === 30000) {
+      e.timers.delete(id);
+      timer.fn();
+    }
+  }
+}
+for (const language of ['en', 'ja']) test(`Save requests one download and explains how to retry: ${language}`, async () => {
   const e = environment(); await finishOutput(e); e.api.state.language = language;
-  const before = e.el('toastRegion').children.length;
+  assert.equal(e.el('toastRegion').children.length, 1);
   e.el('downloadButton').click();
-  assert.equal(e.el('toastRegion').children.length - before, 1);
-  assert.equal(e.el('toastRegion').children.at(-1).textContent, language === 'ja' ? '保存を開始しました。' : 'Download started.');
+  assert.equal(e.el('toastRegion').children.length, 1, 'replace the previous success message');
+  assert.match(e.el('toastRegion').children.at(-1).textContent,
+    language === 'ja' ? /依頼.*中断.*もう一度/ : /requested.*interrupted.*Save again/i);
   assert.equal(e.context.document.body.children.at(-1).download, 'before.mp4');
 });
 test('explicit silent download and unsupported Share preserve feedback behavior', async () => {
   const e = environment(); await finishOutput(e);
   const before = e.el('toastRegion').children.length;
   e.api.download(true); assert.equal(e.el('toastRegion').children.length, before);
-  await e.api.share(); assert.equal(e.el('toastRegion').children.length, before + 1);
-  assert.equal(e.el('toastRegion').children.at(-1).textContent, 'File sharing is unavailable, so the download was started.');
+  await e.api.share(); assert.equal(e.el('toastRegion').children.length, 1);
+  assert.match(e.el('toastRegion').children.at(-1).textContent, /sharing is unavailable.*download requested/i);
+});
+for (const codec of ['h264','vp9']) test(codec + ' save is independent of preview cleanup and explicit retries have separate URLs', async () => {
+  const e = environment(); await finishOutput(e, codec);
+  const preview = e.api.state.outputUrl;
+  const file = e.api.state.outputFile;
+  e.el('mobileCompressButton').click();
+  const first = e.context.document.body.children.at(-1);
+  assert.notEqual(first.href, preview);
+  assert.equal(e.urls.get(first.href), file);
+  assert.equal(first.download, file.name);
+  assert(first.hidden);
+  e.el('renameButton').click();
+  submitRename(e, 'retry');
+  await e.api.share();
+  const second = e.context.document.body.children.at(-1);
+  assert.notEqual(second.href, first.href);
+  assert.equal(e.urls.get(second.href), e.api.state.outputFile);
+  assert.equal(second.download, codec === 'h264' ? 'retry.mp4' : 'retry.webm');
+  assert.equal(e.context.document.body.children.length, 2);
+  e.api.clearFile();
+  assert(!e.urls.has(preview));
+  assert.equal(e.urls.get(first.href), file);
+  assert.deepEqual([...new Uint8Array(await e.urls.get(second.href).arrayBuffer())], [1,2,3,254]);
+  finishDownloadTimers(e);
+  assert(first.removed && second.removed);
+  assert(!e.urls.has(first.href) && !e.urls.has(second.href));
+  assert.equal(e.context.document.body.children.length, 2, 'never start a second save automatically');
+  noWorkerResources(e);
+});
+for (const step of ['URL','click']) test('a rejected download ' + step + ' keeps the file and reports only the failure', async () => {
+  const e = environment(); await finishOutput(e);
+  const before = resultSnapshot(e);
+  const reject = () => { throw new Error('synthetic refusal'); };
+  const make = e.context.document.createElement;
+  if (step === 'URL') e.context.URL.createObjectURL = reject;
+  else e.context.document.createElement = tag => tag === 'a' ? Object.assign(make(tag), { click:reject }) : make(tag);
+  if (step === 'URL') e.el('downloadButton').click();
+  else await e.api.share();
+  assertOutputUnchanged(e, before);
+  assert.equal(e.el('toastRegion').children.length, 1);
+  assert.match(e.el('toastRegion').children.at(-1).textContent, /could not.*download.*Save again/i);
+  if (step === 'click') assert(e.context.document.body.children.at(-1).removed);
 });
 test('Save without output and aborted native Share have no side effects', async () => {
   const e = environment(); e.el('downloadButton').click();
@@ -1040,7 +1093,7 @@ test('a cancelled or failed retry keeps the last download, until a new encode su
     assert.ok(e.urls.has(url));
     assert.equal(e.el('mobilePrimaryLabel').textContent, 'Save');
     e.el('mobileCompressButton').click();
-    assert.equal(e.el('toastRegion').children.at(-1).textContent, e.api.t('downloaded'));
+    assert.equal(e.el('toastRegion').children.at(-1).textContent, e.api.t('downloadRequested'));
   }
   const next = e.api.compress();
   await flush();
@@ -1085,6 +1138,7 @@ test('failed compression offers recovery and keeps the diagnostic in the log', a
   assert.equal(e.el('progressTitle').textContent, 'Compression failed');
   assert.equal(e.el('cancelButton').hidden, true);
   assert.equal(e.el('chooseAfterError').hidden, false);
+  assert.equal(e.el('retryAfterError').hidden, true);
   assert.doesNotMatch(e.el('progressDetail').textContent, /decoder diagnostic/);
   assert.match(e.el('logBox').textContent, /decoder diagnostic/);
   e.api.clearFile();
@@ -1747,6 +1801,70 @@ test('clearing a file during the retry prevents stale metadata and a third inspe
   assert.equal(e.workers.length, 2);
   noWorkerResources(e);
 });
+for (const previous of [false,true]) test('after two interruptions retry requires a user action, previous result=' + previous, async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e);
+  if (previous) await finishOutput(e);
+  else await e.ready();
+  const source = e.api.state.file, kept = e.api.state.outputFile;
+  e.el('outputNameInput').value = 'second';
+  e.el('bitrateInput').value = '460';
+  e.el('speedSelect').value = 'fastest';
+  const start = e.workers.length;
+  const run = e.api.compress(); await flush();
+  const original = e.workers.at(-1).message.payload;
+  await runThrowingWorker(e, unreachableTrap());
+  await runThrowingWorker(e, nullReferenceTrap());
+  await run;
+  assert.equal(e.workers.length, start + 2);
+  assert.equal(e.api.state.file, source);
+  assert.equal(e.api.state.outputFile, kept);
+  assert.equal(e.api.state.processing, false);
+  assert.equal(e.el('toastRegion').children.length, 0, 'a retry error must not appear with an old success toast');
+  assert.match(e.el('logBox').textContent, /null reference/);
+  assert.match(e.el('progressDetail').textContent, /settings/i);
+  if (previous) assert.match(e.el('progressDetail').textContent, /previous/i);
+  const action = e.el('retryAfterError');
+  assert.equal(action.hidden, false);
+  assert.equal(action.disabled, false);
+  e.el('languageButton').click();
+  assert.match(e.el('progressDetail').textContent, /設定/);
+  if (previous) assert.match(e.el('progressDetail').textContent, /前回/);
+  assert.equal(e.workers.length, start + 2);
+  action.click(); action.click(); await flush();
+  assert.equal(action.hidden, true);
+  assert.equal(e.workers.length, start + 3);
+  assert.equal(e.api.state.outputFile, kept);
+  assert.deepEqual(e.workers.at(-1).message.payload.args, original.args);
+  assert.equal(e.el('cancelButton').hidden, false);
+  e.workers.at(-1).reply(Uint8Array.of(3,2,1).buffer); await flush();
+  assert.equal(e.api.state.outputFile.name, 'second.mp4');
+  assert.equal(e.api.state.outputFile.size, 3);
+  assert.equal(e.api.state.failureKey, null);
+  noWorkerResources(e);
+});
+
+test('a bad target blocks manual retry and clearing the source retires it', async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e); await e.ready();
+  const run = e.api.compress(); await flush();
+  await runThrowingWorker(e, nullReferenceTrap());
+  await runThrowingWorker(e, nullReferenceTrap());
+  await run;
+  const action = e.el('retryAfterError');
+  assert(!action.hidden);
+  e.el('targetSizeInput').value = '0.001'; e.el('targetSizeInput').dispatch('input');
+  assert(action.disabled); action.click(); await flush();
+  assert.equal(e.workers.length, 3);
+  e.el('targetSizeInput').value = ''; e.el('targetSizeInput').dispatch('input');
+  assert(!action.disabled);
+  e.api.clearFile();
+  assert(action.hidden); action.click(); await flush();
+  assert.equal(e.workers.length, 3);
+  assert.equal(e.api.state.failureKey, null);
+  noWorkerResources(e);
+});
+
 test('initialization and execution share one retry per compression', async () => {
   const e = environment({threading:'multi-thread'});
   validCore(e); await e.ready();
