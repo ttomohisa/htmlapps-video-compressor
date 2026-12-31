@@ -48,7 +48,7 @@ The original and encoded videos use the same preview area. Switch between them w
 
 If native playback fails, replace the unusable player with an inline, localized explanation. The compressed file must remain available for saving and sharing. Discard stale preview events and reads after replacing or clearing a result.
 
-Keep the three file details on one row at 320 px with the default text size. With larger text, reduce the column count so labels and values stay inside their cells. When an automatic retry is interrupted, keep its explanation and the retry action together where space permits. Clear old success notices when starting a new job.
+Keep the three file details on one row at 320 px with the default text size. With larger text, reduce the column count so labels and values stay inside their cells. After a recoverable interruption, keep the explanation and retry action together where space permits. Clear old success notices when starting a new job.
 The target field accepts a custom decimal MB value or a 10, 25 or 50 MB shortcut. Choosing a shortcut and typing its value have the same effect. Keep the output format visible and the bitrate, resolution, audio, and naming controls accessible under Advanced settings.
 
 ## Settings
@@ -79,8 +79,8 @@ The target field accepts a custom decimal MB value or a 10, 25 or 50 MB shortcut
 - Output remains in MEMFS and is transferred back to the main thread as an ArrayBuffer.
 - Parse `__FFMPEG_WASM_PROGRESS__` messages for progress.
 - Cancellation terminates the Worker. A previous successful encode remains available to preview and save through a failed or cancelled retry. Replace it only after the new output is ready, and compare actual bytes to the target captured for that encode.
-- Reject empty files before changing the selection. A failed encode shows an error, a file chooser and its diagnostic log. If an automatic retry also encounters a recoverable compression interruption, offer **Retry compression** in the error card. Start a fresh job only on request, with the selected video and current settings. Identify the previous result when it is still available to save.
-- A save request gets its own short-lived URL for the original output File. Replacing or clearing the preview must leave the download URL intact. Announce the request or a failure to start it. Keep Save available for an explicit second request. Never infer completion or automatically start a second download.
+- Reject empty files before changing the selection. A failed encode shows an error, a file chooser and its diagnostic log. Offer **Retry compression** if a recoverable interruption occurs after the ten-second window or on the automatic retry. Start a fresh job only on request, with the selected video and current settings. Identify the previous result when it is still available to save.
+- Give each save request its own URL for the original output File. Retain the latest URL until another save request starts or the result is replaced or cleared. Allow at least 30 seconds from each request for the browser to take the URL, even after immediate replacement. Announce the request or a failure to start it. Keep Save available for an explicit second request. Never infer completion or automatically start a second download.
 
 ## Privacy
 - `connect-src 'none'` is mandatory.
@@ -113,6 +113,7 @@ Place the preview above the size and export controls on narrow screens. Keep adv
 - Compress remains disabled until initial source information/input preparation is ready, but must not wait for video-bitrate inspection to complete. The other actions may navigate to their sections at any time.
 - Mobile navigation must stop with the target card border visible below the sticky header.
 - The estimate card keeps its own compression action. Once an output exists, the fixed primary action saves it. The result card links back to settings for a new encode.
+- After a recoverable interruption, show **Retry compression** in the fixed bar. If a result exists, keep **Save previous** as the rightmost action. An invalid target disables retry while keeping the earlier result available to save.
 
 ## Modal accessibility and responsive audit
 

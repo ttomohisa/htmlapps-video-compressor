@@ -169,9 +169,11 @@
       .size-presets button[data-size]{min-height:40px}.size-input input{height:46px}.field{gap:4px}.target-field{margin-bottom:12px}
       .save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.save-actions{margin:0}.save-actions .btn{flex:1}
       .result-tools{align-items:flex-start}.file-info-grid{gap:8px}.file-info strong{font-size:14px}
-      .mobile-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr 1fr 1.28fr;padding:7px 7px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -8px 28px rgba(25,28,24,.08)}
+      .mobile-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr 1fr 1.28fr;grid-auto-flow:column;grid-auto-columns:1.28fr;padding:7px 7px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -8px 28px rgba(25,28,24,.08)}
       .mobile-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:56px;padding:5px 3px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:9px;font-weight:800;line-height:1.15}
       .mobile-action svg{width:22px;height:22px;flex:none}
+      .mobile-action span{overflow-wrap:anywhere}
+      #mobileRetryButton:not(.primary){margin-right:4px;font-size:9px;color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
       .mobile-action.active{background:var(--surface-muted);color:var(--accent)}
       .mobile-action.primary{background:var(--accent);color:#fff;font-size:10px}
       .mobile-action.primary:disabled{opacity:.38}
@@ -414,6 +416,7 @@
     <button class="mobile-action" id="mobileFileButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m9 9 6 3-6 3V9Z"/></svg><span data-i18n="mobileVideo">動画</span></button>
     <button class="mobile-action" id="mobileSettingsButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="mobileSettings">設定</span></button>
     <button class="mobile-action" id="mobileEstimateButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span data-i18n="mobileEstimate">見積</span></button>
+    <button class="mobile-action" id="mobileRetryButton" type="button" aria-describedby="progressDetail" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg><span data-i18n="retryCompression">もう一度圧縮</span></button>
     <button class="mobile-action primary" id="mobileCompressButton" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path id="mobilePrimaryIcon" d="M4 7h16M7 4v6M17 4v6M6 13h12v7H6z M9 16h6"/></svg><span id="mobilePrimaryLabel" data-i18n="mobileCompress">圧縮</span></button>
   </nav>
 
@@ -431,7 +434,7 @@
       <h3 data-i18n="helpNotesTitle">注意事項</h3>
       <ul class="guide-notes">
         <li data-i18n="helpSizeNote">目標サイズは目安です。添付の上限を超えたら、目標を少し下げて再圧縮してください。</li>
-        <li data-i18n="helpRetryNote">自動でやり直しても圧縮が止まったら、「もう一度圧縮」で今の設定を使えます。</li>
+        <li data-i18n="helpRetryNote">「もう一度圧縮」が表示されたら、設定を変えてからやり直すこともできます。</li>
         <li data-i18n="helpTabNote">ダウンロードが中断したら、圧縮し直さずにもう一度「保存」を押せます。タブを閉じると結果が消えるため、完了まで開いておいてください。</li>
       </ul>
     </section>
@@ -530,7 +533,7 @@
       runtimeBlocked:'この環境では高速版を使えません。標準版で動画を選んでください。',openPortable:'標準版で開く',
       emptyFile:'この動画は空です。別の動画を選んでください。',failedTitle:'圧縮できませんでした',
       retryCompression:'もう一度圧縮',interrupted:'動画と設定はそのままです。もう一度圧縮できます。',
-      interruptedWithResult:'今の設定でもう一度圧縮できます。「保存」を押すと前回の圧縮結果を保存します。',
+      interruptedWithResult:'今の設定でもう一度圧縮できます。前回の圧縮結果も保存できます。',savePrevious:'前回を保存',
       editSettings:'圧縮設定を変更',recompress:'この設定で再圧縮',noAudioTrack:'元動画に音声なし',
       targetLabel:'目標ファイルサイズ（任意）',targetOptional:'添付上限などを入力すると、映像ビットレートを自動調整します。',
       targetActive:'目標に合わせて映像ビットレートを設定しました。実際の容量は圧縮後に確認できます。',
@@ -544,7 +547,7 @@
       runtimeBlocked:'The fast version is unavailable here. Open the standard version to choose your video.',openPortable:'Open standard version',
       emptyFile:'This video is empty. Choose another video.',failedTitle:'Compression failed',
       retryCompression:'Retry compression',interrupted:'Your video and settings are still here. You can retry compression.',
-      interruptedWithResult:'Retry with the current settings. Save still downloads the previous result.',
+      interruptedWithResult:'Retry with the current settings or save the previous result.',savePrevious:'Save previous',
       editSettings:'Edit settings',recompress:'Recompress with these settings',noAudioTrack:'No audio track',
       targetLabel:'Target file size (optional)',targetOptional:'Enter a size limit to set the video bitrate automatically.',
       targetActive:'Video bitrate is set for this limit. Check the actual size after compression.',
@@ -582,7 +585,7 @@
       helpStep3:'「圧縮する」を押します。圧縮後の動画を再生して、よければ「保存」を押します。',
       helpNotesTitle:'注意事項',
       helpSizeNote:'目標サイズは目安です。添付の上限を超えたら、目標を少し下げて再圧縮してください。',
-      helpRetryNote:'自動でやり直しても圧縮が止まったら、「もう一度圧縮」で今の設定を使えます。',
+      helpRetryNote:'「もう一度圧縮」が表示されたら、設定を変えてからやり直すこともできます。',
       helpTabNote:'ダウンロードが中断したら、圧縮し直さずにもう一度「保存」を押せます。タブを閉じると結果が消えるため、完了まで開いておいてください。',
       helpSettingsTitle:'形式・画質・音声を変える',
       helpFormat:'再生する端末が分からないときはMP4が向いています。WebMは容量を抑えやすい分、圧縮に時間がかかります。',
@@ -599,7 +602,7 @@
       helpStep3:'Select “Compress video.” Play the result, then select “Save” to keep it.',
       helpNotesTitle:'Before you save',
       helpSizeNote:'The target size is an estimate. If the result exceeds your attachment limit, lower the target slightly and compress again.',
-      helpRetryNote:'If the automatic retry stops, select “Retry compression” to use your current settings.',
+      helpRetryNote:'If “Retry compression” appears, you can change your settings before trying again.',
       helpTabNote:'If the download stops, select “Save” again without recompressing. Keep the tab open until the download finishes. Closing it discards the result.',
       helpSettingsTitle:'Change the format, quality or audio',
       helpFormat:'Choose MP4 if you are unsure where the video will be played. WebM can produce a smaller file but takes longer to encode.',
@@ -607,7 +610,7 @@
       helpLicenseTitle:'Software and licenses'
     });
     const $=id=>document.getElementById(id);
-    const ids=['runtimeAdvice','runtimeInfo','sourceView','viewSwitch','sourceToggle','resultToggle','settingsDetails','clearTargetButton','portableLink','targetSizeInput','targetHint','resultTarget','editSettingsButton','retryAfterError','chooseAfterError','mobilePrimaryIcon','mobilePrimaryLabel','compressLabel','removeAudioHint','languageButton','languageLabel','helpButton','helpDialog','helpCloseButton','fileInput','dropZone','filePanel','sourcePreview','sourcePreviewNote','fileName','fileFormat','fileSize','fileDuration','fileResolution','fileBitrate','bitrateNote','fileFps','fpsNote','fileType','changeFileButton','clearFileButton','resolutionSelect','codecSelect','codecHint','bitrateRange','bitrateInput','bitrateHint','recommendButton','removeAudio','outputNameInput','outputExtension','fpsSelect','speedSelect','audioBitrateSelect','progressCard','progressTitle','progressStage','progressElapsed','progressPercent','progressFill','progressDetail','logBox','cancelButton','resultCard','resultPreview','resultPreviewNote','resultOriginalSize','resultOutputSize','resultSavings','resultElapsed','resultName','renameButton','renameDialog','renameInput','renameExtension','renameForm','renameCloseButton','renameCancelButton','renameApplyButton','downloadButton','shareButton','resetButton','estimateSize','estimateCopy','estimateSavings','originalBarSize','compressButton','settingInfoDialog','settingInfoTitle','settingInfoCopy','settingInfoCloseButton','resetConfirmDialog','resetConfirmCloseButton','resetConfirmCancelButton','resetConfirmButton','toastRegion','ffmpegVersionText','ffmpegSourceLink','fileCard','settingsCard','estimateCard','mobileBar','mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileCompressButton'];
+    const ids=['runtimeAdvice','runtimeInfo','sourceView','viewSwitch','sourceToggle','resultToggle','settingsDetails','clearTargetButton','portableLink','targetSizeInput','targetHint','resultTarget','editSettingsButton','retryAfterError','chooseAfterError','mobilePrimaryIcon','mobilePrimaryLabel','compressLabel','removeAudioHint','languageButton','languageLabel','helpButton','helpDialog','helpCloseButton','fileInput','dropZone','filePanel','sourcePreview','sourcePreviewNote','fileName','fileFormat','fileSize','fileDuration','fileResolution','fileBitrate','bitrateNote','fileFps','fpsNote','fileType','changeFileButton','clearFileButton','resolutionSelect','codecSelect','codecHint','bitrateRange','bitrateInput','bitrateHint','recommendButton','removeAudio','outputNameInput','outputExtension','fpsSelect','speedSelect','audioBitrateSelect','progressCard','progressTitle','progressStage','progressElapsed','progressPercent','progressFill','progressDetail','logBox','cancelButton','resultCard','resultPreview','resultPreviewNote','resultOriginalSize','resultOutputSize','resultSavings','resultElapsed','resultName','renameButton','renameDialog','renameInput','renameExtension','renameForm','renameCloseButton','renameCancelButton','renameApplyButton','downloadButton','shareButton','resetButton','estimateSize','estimateCopy','estimateSavings','originalBarSize','compressButton','settingInfoDialog','settingInfoTitle','settingInfoCopy','settingInfoCloseButton','resetConfirmDialog','resetConfirmCloseButton','resetConfirmCancelButton','resetConfirmButton','toastRegion','ffmpegVersionText','ffmpegSourceLink','fileCard','settingsCard','estimateCard','mobileBar','mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileRetryButton','mobileCompressButton'];
     const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
     const storage={get(key){try{return localStorage.getItem(key);}catch{return null;}},set(key,value){try{localStorage.setItem(key,value);}catch{}}};
     const state={language:storage.get('lvc-language')||(navigator.language?.toLowerCase().startsWith('ja')?'ja':'en'),file:null,inputBytes:null,compressReady:false,inspectionSkipped:false,sourceUrl:null,source:{duration:NaN,width:0,height:0,bitrate:NaN,fps:NaN,rotation:0,bitrateMeasured:false,hasAudio:null},outputTargetBytes:null,failureKey:null,outputBlob:null,outputFile:null,outputUrl:null,renameTargetFile:null,worker:null,workerUrl:null,rpcId:0,pending:new Map(),processing:false,cancelRequested:false,userChangedBitrate:false,userChangedResolution:false,userChangedFps:false,logs:[],progressStartedAt:0,progressTimer:null,lastInfoKey:null,outputReduction:NaN,lastProgressRatio:0,fileGeneration:0,inspecting:false,operation:null};
@@ -654,11 +657,16 @@
     function updateOutputExtension(){els.outputExtension.textContent=`.${codecInfo().ext}`;}
     function syncActions(target=targetBudget()){
       const hasResult=Boolean(state.outputFile);
+      const interrupted=state.failureKey==='interrupted';
+      const retryOnly=interrupted&&!hasResult;
       const canCompress=state.compressReady&&!state.processing&&!target.error;
       els.compressButton.disabled=!canCompress;
-      els.retryAfterError.disabled=!canCompress;
+      els.retryAfterError.disabled=els.mobileRetryButton.disabled=!canCompress;
+      els.mobileRetryButton.hidden=!interrupted;
+      els.mobileRetryButton.classList.toggle('primary',retryOnly);
+      els.mobileCompressButton.hidden=retryOnly;
       els.mobileCompressButton.disabled=!hasResult&&!canCompress;
-      els.mobilePrimaryLabel.textContent=t(hasResult?'download':'mobileCompress');
+      els.mobilePrimaryLabel.textContent=t(hasResult?(interrupted?'savePrevious':'download'):'mobileCompress');
       els.mobilePrimaryIcon.setAttribute('d',hasResult?'M12 3v12m0 0 5-5m-5 5-5-5 M4 16v4h16v-4':'M4 7h16M7 4v6M17 4v6M6 13h12v7H6z M9 16h6');
       els.compressLabel.textContent=t(hasResult?'recompress':'compress');
       for(const preset of sizePresets){
@@ -871,6 +879,7 @@
       if(state.sourceUrl){URL.revokeObjectURL(state.sourceUrl);state.sourceUrl=null;}
     }
     function releaseOutput(){
+      retireDownload();
       closeResultRename();
       els.renameButton.disabled=true;
       document.body.classList.remove('has-output');
@@ -1484,10 +1493,10 @@
         const isWasmCsp=/Content Security Policy|wasm-unsafe-eval|unsafe-eval/i.test(message)&&/WebAssembly|CompileError|instantiate/i.test(message);
         const isSourceUnreadable=/NotReadableError|requested file could not be read|permission problems after a reference/i.test(message);
         if(error.offlineLimit){showOfflineLimit(error);return;}
-        // A second transient interruption exhausts this job's retry. Further
-        // attempts require a user action and use the current controls.
+        // The startup window limits automatic work only. A late interruption
+        // can still be retried explicitly with the current controls.
         state.failureKey=isSourceUnreadable?'sourceUnreadable':isWasmCsp?'wasmCspFailed':
-          operation.retrying&&error.recoverable?'interrupted':'failed';
+          error.recoverable?'interrupted':'failed';
         state.logs.push(message);
         els.logBox.textContent=state.logs.slice(-200).join('\n');
         renderFailure();
@@ -1515,6 +1524,18 @@
       finishProcessing();
       toast(t('cancelled'));
     }
+    // Keep the latest request alive with its result. Even if it is replaced
+    // immediately, allow the browser time to take the URL after the click.
+    const DOWNLOAD_HANDOFF_MS=30000;
+    let lastDownload=null;
+    function retireDownload(){
+      if(!lastDownload)return;
+      const {url,started}=lastDownload;
+      lastDownload=null;
+      const remaining=DOWNLOAD_HANDOFF_MS-(performance.now()-started);
+      if(remaining>0)setTimeout(()=>URL.revokeObjectURL(url),remaining);
+      else URL.revokeObjectURL(url);
+    }
     function download(silent=false){
       const file=state.outputFile;
       if(!file)return false;
@@ -1535,10 +1556,11 @@
         toast(t('downloadFailed'),'error');
         return false;
       }
-      // The native download has no completion callback. Give the browser
-      // time to take the URL and never issue an automatic second download.
+      // Native downloads have no completion callback. Replace the previous
+      // URL only after the new click returns without throwing.
+      retireDownload();
+      lastDownload={url,started:performance.now()};
       setTimeout(()=>link.remove(),0);
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
       if(!silent)toast(t('downloadRequested'));
       return true;
     }
@@ -1565,11 +1587,13 @@
       openSettings();
       els.resolutionSelect.focus({preventScroll:true});
     });
-    els.retryAfterError.addEventListener('click',()=>{
+    function retryCompression(){
       if(state.failureKey!=='interrupted'||els.retryAfterError.disabled)return;
       compress();
       if(state.processing)els.cancelButton.focus();
-    });
+    }
+    els.retryAfterError.addEventListener('click',retryCompression);
+    els.mobileRetryButton.addEventListener('click',retryCompression);
     els.chooseAfterError.addEventListener('click',()=>els.fileInput.click());
     els.renameButton.addEventListener('click',openResultRename);
     els.renameForm.addEventListener('submit',event=>{event.preventDefault();applyResultRename();});

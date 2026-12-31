@@ -44,7 +44,7 @@ for (const engine of [webkit, chromium]) {
     {timeout: 150000}, async t => checkIsolated(t, engine));
 }
 
-async function checkIsolated(t, engine) {
+async function serveIsolated(t) {
   const html = readFileSync(path.join(root, 'dist/index.mt.html'));
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
@@ -58,7 +58,66 @@ async function checkIsolated(t, engine) {
   server.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
-  const url = `http://127.0.0.1:${server.address().port}/`;
+  return `http://127.0.0.1:${server.address().port}/`;
+}
+
+test('mobile MT offers a fresh encode alongside the previous download after a late interruption', async t => {
+  const url = await serveIsolated(t);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: {width: 320, height: 568}, hasTouch: true, locale: 'ja-JP', reducedMotion: 'reduce'
+  });
+  await page.clock.install();
+  await page.goto(url);
+  const action = page.locator('#mobileCompressButton');
+  const retry = page.locator('#mobileRetryButton');
+  await page.locator('#fileInput').setInputFiles(source);
+  await page.waitForFunction(() => /kbps/.test(document.getElementById('fileBitrate').textContent));
+  await action.tap();
+  await page.locator('#resultCard').waitFor();
+  assert(await retry.isHidden());
+
+  // Intercept just the next encode. Both successful outputs use the real core.
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function({id}) {
+      Worker.prototype.postMessage = post;
+      window.interrupt = () => this.dispatchEvent(new MessageEvent('message', {
+        data: {id, ok: false, recoverable: true, error: 'simulated late interruption'}
+      }));
+    };
+  });
+  await page.locator('#compressButton').tap();
+  await page.waitForFunction(() => typeof window.interrupt === 'function');
+  await page.clock.fastForward(11000);
+  await page.evaluate(() => window.interrupt());
+  await retry.waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'retryAfterError');
+  for (const [retryLabel, saveLabel] of [['もう一度圧縮', '前回を保存'], ['Retry compression', 'Save previous']]) {
+    assert.equal(await retry.textContent(), retryLabel);
+    assert.equal(await action.textContent(), saveLabel);
+    const buttons = await page.locator('#mobileBar button:visible').evaluateAll(items =>
+      items.map(item => item.getBoundingClientRect().toJSON()));
+    assert.equal(buttons.length, 5);
+    assert(buttons.every(b => b.top === buttons[0].top && b.width >= 44 && b.height >= 44 && b.right <= 320));
+    await page.locator('#languageButton').tap();
+  }
+  const [previous] = await Promise.all([page.waitForEvent('download'), action.tap()]);
+  assert(readFileSync(await previous.path()).includes(Buffer.from('mp4a')));
+  await page.locator('#mobileSettingsButton').tap();
+  await page.locator('#removeAudio').check();
+  await retry.tap();
+  await page.locator('#progressCard').waitFor({state: 'hidden'});
+  assert(await retry.isHidden());
+  const [current] = await Promise.all([page.waitForEvent('download'), action.tap()]);
+  const bytes = readFileSync(await current.path());
+  assert.equal(readMp4(bytes).video.sampleCount, 48);
+  assert(!bytes.includes(Buffer.from('mp4a')), 'the manual retry uses the updated audio setting');
+});
+
+async function checkIsolated(t, engine) {
+  const url = await serveIsolated(t);
   const browser = await engine.launch();
   t.after(() => browser.close());
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.6 - 2026-12-31
+
+- Keep the latest download URL available while its result is open. A new save or a change of result releases the old URL after allowing the browser at least 30 seconds from the request.
+- Offer **Retry compression** after a recoverable interruption even when compression has been running for more than ten seconds. You can adjust settings first. Automatic retries remain limited to one during the first ten seconds.
+- On mobile, show **Retry compression** next to **Save previous** when an earlier result is available.
+
 ## 1.4.5 - 2026-12-27
 
 - Offer **Retry compression** after the automatic retry encounters another recoverable interruption. Keep the video, settings, diagnostics and any earlier successful result. Keyboard users can retry or choose another video from the error card.

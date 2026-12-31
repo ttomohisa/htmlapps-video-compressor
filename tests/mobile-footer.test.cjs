@@ -12,8 +12,9 @@ test('the desktop footer shows the repository license and mobile actions keep th
   assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname,'../src/app-info.json'),'utf8')).license,'GPL-3.0-or-later');
   const bar=source.match(/<nav\b[^>]*id="mobileBar"[\s\S]*?<\/nav>/)[0];
   assert.deepEqual([...bar.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map(match=>match[1]),[
-    'mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileCompressButton'
+    'mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileRetryButton','mobileCompressButton'
   ]);
+  assert.match(bar, /id="mobileRetryButton"[^>]*aria-describedby="progressDetail"[^>]*hidden/);
 });
 test('Help retains corresponding source and the full license for both builds',()=>{
   assert.doesNotMatch(source,/id="versionBadge"/);
