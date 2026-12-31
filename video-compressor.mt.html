@@ -169,9 +169,11 @@
       .size-presets button[data-size]{min-height:40px}.size-input input{height:46px}.field{gap:4px}.target-field{margin-bottom:12px}
       .save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.save-actions{margin:0}.save-actions .btn{flex:1}
       .result-tools{align-items:flex-start}.file-info-grid{gap:8px}.file-info strong{font-size:14px}
-      .mobile-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr 1fr 1.28fr;padding:7px 7px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -8px 28px rgba(25,28,24,.08)}
+      .mobile-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr 1fr 1.28fr;grid-auto-flow:column;grid-auto-columns:1.28fr;padding:7px 7px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -8px 28px rgba(25,28,24,.08)}
       .mobile-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:56px;padding:5px 3px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:9px;font-weight:800;line-height:1.15}
       .mobile-action svg{width:22px;height:22px;flex:none}
+      .mobile-action span{overflow-wrap:anywhere}
+      #mobileRetryButton:not(.primary){margin-right:4px;font-size:9px;color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
       .mobile-action.active{background:var(--surface-muted);color:var(--accent)}
       .mobile-action.primary{background:var(--accent);color:#fff;font-size:10px}
       .mobile-action.primary:disabled{opacity:.38}
@@ -404,7 +406,7 @@
     </div>
     <footer data-bk-footer>
     <div class="footer-inner">
-      <div class="footer-meta"><span>v1.4.5</span><span aria-hidden="true">·</span><span><span data-bk-ja>アプリ本体</span><span data-bk-en>App license</span> GPL-3.0-or-later</span></div>
+      <div class="footer-meta"><span>v1.4.6</span><span aria-hidden="true">·</span><span><span data-bk-ja>アプリ本体</span><span data-bk-en>App license</span> GPL-3.0-or-later</span></div>
       <a class="footer-link" href="https://github.com/ttomohisa/htmlapps-video-compressor" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82a9.6 9.6 0 0 1 2.5.34c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>GitHub</a>
     </div>
   </footer>
@@ -414,6 +416,7 @@
     <button class="mobile-action" id="mobileFileButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m9 9 6 3-6 3V9Z"/></svg><span data-i18n="mobileVideo">動画</span></button>
     <button class="mobile-action" id="mobileSettingsButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="mobileSettings">設定</span></button>
     <button class="mobile-action" id="mobileEstimateButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span data-i18n="mobileEstimate">見積</span></button>
+    <button class="mobile-action" id="mobileRetryButton" type="button" aria-describedby="progressDetail" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg><span data-i18n="retryCompression">もう一度圧縮</span></button>
     <button class="mobile-action primary" id="mobileCompressButton" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path id="mobilePrimaryIcon" d="M4 7h16M7 4v6M17 4v6M6 13h12v7H6z M9 16h6"/></svg><span id="mobilePrimaryLabel" data-i18n="mobileCompress">圧縮</span></button>
   </nav>
 
@@ -431,7 +434,7 @@
       <h3 data-i18n="helpNotesTitle">注意事項</h3>
       <ul class="guide-notes">
         <li data-i18n="helpSizeNote">目標サイズは目安です。添付の上限を超えたら、目標を少し下げて再圧縮してください。</li>
-        <li data-i18n="helpRetryNote">自動でやり直しても圧縮が止まったら、「もう一度圧縮」で今の設定を使えます。</li>
+        <li data-i18n="helpRetryNote">「もう一度圧縮」が表示されたら、設定を変えてからやり直すこともできます。</li>
         <li data-i18n="helpTabNote">ダウンロードが中断したら、圧縮し直さずにもう一度「保存」を押せます。タブを閉じると結果が消えるため、完了まで開いておいてください。</li>
       </ul>
     </section>
@@ -453,9 +456,9 @@
           <svg class="about-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <dl class="about-list">
-          <div class="about-row"><dt><span data-bk-ja>バージョン</span><span data-bk-en>Version</span></dt><dd>1.4.5</dd></div>
+          <div class="about-row"><dt><span data-bk-ja>バージョン</span><span data-bk-en>Version</span></dt><dd>1.4.6</dd></div>
           <div class="about-row"><dt><span data-bk-ja>本体ライセンス</span><span data-bk-en>App license</span></dt><dd>GPL-3.0-or-later</dd></div>
-          <div class="about-row"><dt><span data-bk-ja>生成日時</span><span data-bk-en>Built</span></dt><dd>2026-12-27 09:39 UTC</dd></div>
+          <div class="about-row"><dt><span data-bk-ja>生成日時</span><span data-bk-en>Built</span></dt><dd>2026-12-31 11:34 UTC</dd></div>
         </dl>
         <details class="license-details" data-bk-license>
           <summary><span data-bk-ja>ライセンス全文</span><span data-bk-en>Full license text</span></summary>
@@ -1134,7 +1137,7 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 &lt;https://www.gnu.org/licenses/why-not-lgpl.html&gt;.</pre>
         </details>
-        <div data-bk-info data-name="Local Video Compressor" data-version="1.4.5" data-built="2026-12-27 09:39 UTC" data-revision="" data-variant="multi-thread">
+        <div data-bk-info data-name="Local Video Compressor" data-version="1.4.6" data-built="2026-12-31 11:34 UTC" data-revision="" data-variant="multi-thread">
           <p class="bk-credit"><span data-bk-ja>処理方式</span><span data-bk-en>Runtime</span>　multi-thread</p>
           <div class="bk-source"><span data-bk-ja>ソースコード</span><span data-bk-en>Source code</span><a data-bk-source href="https://github.com/ttomohisa/htmlapps-video-compressor" rel="noopener noreferrer" target="_blank">https://github.com/ttomohisa/htmlapps-video-compressor</a></div>
           <div class="bk-actions">
@@ -2814,8 +2817,8 @@ SOFTWARE.</pre></details>
   <script>
   (()=>{
     'use strict';
-    const APP_CONFIG={"$schema":"./schemas/app-config.schema.json","name":"Local Video Compressor","nameJa":"ローカル動画圧縮","slug":"local-video-compressor","version":"1.4.5","description":"Compress videos locally in your browser to H.264/MP4 or VP9/WebM with a pinned compact FFmpeg 9 WebAssembly build. No upload or runtime network access.","descriptionJa":"FFmpeg 9のcompact WebAssemblyを使い、動画をブラウザ内だけでH.264/MP4またはVP9/WebMへ圧縮します。アップロードも実行時通信もありません。","standardVersionUrl":"https://ttomohisa.github.io/htmlapps-video-compressor/","defaultLanguage":"auto","repository":{"owner":"ttomohisa","name":"htmlapps-video-compressor"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"}}};
-    const BUILD_MANIFEST={"schemaVersion":2,"builder":"htmlapps-video-compressor/1.4.5","threading":"multi-thread","generatedAtUtc":"2026-12-27T09:39:48.5100925Z","app":{"name":"Local Video Compressor","slug":"local-video-compressor","version":"1.4.5"},"dependencies":[{"id":"ffmpeg-wasm-builder","source":"github-release","repository":"ttomohisa/htmlapps-ffmpeg-wasm-builder","version":"1.10.3","tag":"v1.10.3","releaseAsset":"ffmpeg-wasm-video-compressor-multi-thread-v1.10.3.zip","checksumsAsset":"SHA256SUMS.txt","sourceAsset":"ffmpeg-wasm-sources-v1.10.3.tar.gz","license":"Generated FFmpeg/x264/libvpx/Opus core: GPL-2.0-or-later; see THIRD_PARTY_NOTICES.md","homepage":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder","releaseUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/tag/v1.10.3","correspondingSourceUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/download/v1.10.3/ffmpeg-wasm-sources-v1.10.3.tar.gz","archiveSha256":"2edaafacafba438b86eeac8d07a0b9f459db7a0f7670f69609f2c7503cc65f60","sourceSha256":"d7ce62b4e47e0dc042768bc0d5c1e4c1ecc316a676599c3b1ed373710d2e2806","assets":[{"key":"core-js","path":"ffmpeg.js","mime":"text/javascript","bytes":87514,"sha256":"3db8ea9874dd7e5edf20e6acc779c662777a5e0f61f7e116731200ec7136f54d","embeddedEncoding":"base64","embeddedBytes":87514},{"key":"core-wasm","path":"ffmpeg.wasm","mime":"application/wasm","bytes":5214779,"sha256":"72d0b35f235278bd6ef7dbb2d37b058ccf047c75ef3a883fea8a7745c32658bf","embeddedEncoding":"gzip-base64","embeddedBytes":2075143}]},{"id":"ffmpeg-wasm-inspector","source":"github-release","repository":"ttomohisa/htmlapps-ffmpeg-wasm-builder","version":"1.10.3","tag":"v1.10.3","releaseAsset":"ffmpeg-wasm-video-compressor-single-thread-v1.10.3.zip","checksumsAsset":"SHA256SUMS.txt","sourceAsset":"ffmpeg-wasm-sources-v1.10.3.tar.gz","license":"Generated FFmpeg/x264/libvpx/Opus core: GPL-2.0-or-later; see THIRD_PARTY_NOTICES.md","homepage":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder","releaseUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/tag/v1.10.3","correspondingSourceUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/download/v1.10.3/ffmpeg-wasm-sources-v1.10.3.tar.gz","archiveSha256":"4b3602b4317f8de314f6883a81722bd87f997160b73a65b076a39cdaf837a2af","sourceSha256":"d7ce62b4e47e0dc042768bc0d5c1e4c1ecc316a676599c3b1ed373710d2e2806","assets":[{"key":"core-js","path":"ffmpeg.js","mime":"text/javascript","bytes":72356,"sha256":"380d01d3d74bb013a1fa934872adaeb12d393dec508941f6ccc4239944299701","embeddedEncoding":"base64","embeddedBytes":72356},{"key":"core-wasm","path":"ffmpeg.wasm","mime":"application/wasm","bytes":5118274,"sha256":"8b01874d9548eb193e7ef1784180f8a92ddecd7666a51a594dbfe71c19b3772f","embeddedEncoding":"gzip-base64","embeddedBytes":2058794}]}]};
+    const APP_CONFIG={"$schema":"./schemas/app-config.schema.json","name":"Local Video Compressor","nameJa":"ローカル動画圧縮","slug":"local-video-compressor","version":"1.4.6","description":"Compress videos locally in your browser to H.264/MP4 or VP9/WebM with a pinned compact FFmpeg 9 WebAssembly build. No upload or runtime network access.","descriptionJa":"FFmpeg 9のcompact WebAssemblyを使い、動画をブラウザ内だけでH.264/MP4またはVP9/WebMへ圧縮します。アップロードも実行時通信もありません。","standardVersionUrl":"https://ttomohisa.github.io/htmlapps-video-compressor/","defaultLanguage":"auto","repository":{"owner":"ttomohisa","name":"htmlapps-video-compressor"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"}}};
+    const BUILD_MANIFEST={"schemaVersion":2,"builder":"htmlapps-video-compressor/1.4.6","threading":"multi-thread","generatedAtUtc":"2026-12-31T11:34:55.0943025Z","app":{"name":"Local Video Compressor","slug":"local-video-compressor","version":"1.4.6"},"dependencies":[{"id":"ffmpeg-wasm-builder","source":"github-release","repository":"ttomohisa/htmlapps-ffmpeg-wasm-builder","version":"1.10.3","tag":"v1.10.3","releaseAsset":"ffmpeg-wasm-video-compressor-multi-thread-v1.10.3.zip","checksumsAsset":"SHA256SUMS.txt","sourceAsset":"ffmpeg-wasm-sources-v1.10.3.tar.gz","license":"Generated FFmpeg/x264/libvpx/Opus core: GPL-2.0-or-later; see THIRD_PARTY_NOTICES.md","homepage":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder","releaseUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/tag/v1.10.3","correspondingSourceUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/download/v1.10.3/ffmpeg-wasm-sources-v1.10.3.tar.gz","archiveSha256":"2edaafacafba438b86eeac8d07a0b9f459db7a0f7670f69609f2c7503cc65f60","sourceSha256":"d7ce62b4e47e0dc042768bc0d5c1e4c1ecc316a676599c3b1ed373710d2e2806","assets":[{"key":"core-js","path":"ffmpeg.js","mime":"text/javascript","bytes":87514,"sha256":"3db8ea9874dd7e5edf20e6acc779c662777a5e0f61f7e116731200ec7136f54d","embeddedEncoding":"base64","embeddedBytes":87514},{"key":"core-wasm","path":"ffmpeg.wasm","mime":"application/wasm","bytes":5214779,"sha256":"72d0b35f235278bd6ef7dbb2d37b058ccf047c75ef3a883fea8a7745c32658bf","embeddedEncoding":"gzip-base64","embeddedBytes":2075143}]},{"id":"ffmpeg-wasm-inspector","source":"github-release","repository":"ttomohisa/htmlapps-ffmpeg-wasm-builder","version":"1.10.3","tag":"v1.10.3","releaseAsset":"ffmpeg-wasm-video-compressor-single-thread-v1.10.3.zip","checksumsAsset":"SHA256SUMS.txt","sourceAsset":"ffmpeg-wasm-sources-v1.10.3.tar.gz","license":"Generated FFmpeg/x264/libvpx/Opus core: GPL-2.0-or-later; see THIRD_PARTY_NOTICES.md","homepage":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder","releaseUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/tag/v1.10.3","correspondingSourceUrl":"https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/download/v1.10.3/ffmpeg-wasm-sources-v1.10.3.tar.gz","archiveSha256":"4b3602b4317f8de314f6883a81722bd87f997160b73a65b076a39cdaf837a2af","sourceSha256":"d7ce62b4e47e0dc042768bc0d5c1e4c1ecc316a676599c3b1ed373710d2e2806","assets":[{"key":"core-js","path":"ffmpeg.js","mime":"text/javascript","bytes":72356,"sha256":"380d01d3d74bb013a1fa934872adaeb12d393dec508941f6ccc4239944299701","embeddedEncoding":"base64","embeddedBytes":72356},{"key":"core-wasm","path":"ffmpeg.wasm","mime":"application/wasm","bytes":5118274,"sha256":"8b01874d9548eb193e7ef1784180f8a92ddecd7666a51a594dbfe71c19b3772f","embeddedEncoding":"gzip-base64","embeddedBytes":2058794}]}]};
     const RUNTIME_VARIANT=BUILD_MANIFEST.threading||'single-thread';
     // Threaded encoding can close the page on Windows WebKit after encoding
     // and on Linux WebKit during a cancel/restart. The user agent can look
@@ -2854,7 +2857,7 @@ SOFTWARE.</pre></details>
       runtimeBlocked:'この環境では高速版を使えません。標準版で動画を選んでください。',openPortable:'標準版で開く',
       emptyFile:'この動画は空です。別の動画を選んでください。',failedTitle:'圧縮できませんでした',
       retryCompression:'もう一度圧縮',interrupted:'動画と設定はそのままです。もう一度圧縮できます。',
-      interruptedWithResult:'今の設定でもう一度圧縮できます。「保存」を押すと前回の圧縮結果を保存します。',
+      interruptedWithResult:'今の設定でもう一度圧縮できます。前回の圧縮結果も保存できます。',savePrevious:'前回を保存',
       editSettings:'圧縮設定を変更',recompress:'この設定で再圧縮',noAudioTrack:'元動画に音声なし',
       targetLabel:'目標ファイルサイズ（任意）',targetOptional:'添付上限などを入力すると、映像ビットレートを自動調整します。',
       targetActive:'目標に合わせて映像ビットレートを設定しました。実際の容量は圧縮後に確認できます。',
@@ -2868,7 +2871,7 @@ SOFTWARE.</pre></details>
       runtimeBlocked:'The fast version is unavailable here. Open the standard version to choose your video.',openPortable:'Open standard version',
       emptyFile:'This video is empty. Choose another video.',failedTitle:'Compression failed',
       retryCompression:'Retry compression',interrupted:'Your video and settings are still here. You can retry compression.',
-      interruptedWithResult:'Retry with the current settings. Save still downloads the previous result.',
+      interruptedWithResult:'Retry with the current settings or save the previous result.',savePrevious:'Save previous',
       editSettings:'Edit settings',recompress:'Recompress with these settings',noAudioTrack:'No audio track',
       targetLabel:'Target file size (optional)',targetOptional:'Enter a size limit to set the video bitrate automatically.',
       targetActive:'Video bitrate is set for this limit. Check the actual size after compression.',
@@ -2906,7 +2909,7 @@ SOFTWARE.</pre></details>
       helpStep3:'「圧縮する」を押します。圧縮後の動画を再生して、よければ「保存」を押します。',
       helpNotesTitle:'注意事項',
       helpSizeNote:'目標サイズは目安です。添付の上限を超えたら、目標を少し下げて再圧縮してください。',
-      helpRetryNote:'自動でやり直しても圧縮が止まったら、「もう一度圧縮」で今の設定を使えます。',
+      helpRetryNote:'「もう一度圧縮」が表示されたら、設定を変えてからやり直すこともできます。',
       helpTabNote:'ダウンロードが中断したら、圧縮し直さずにもう一度「保存」を押せます。タブを閉じると結果が消えるため、完了まで開いておいてください。',
       helpSettingsTitle:'形式・画質・音声を変える',
       helpFormat:'再生する端末が分からないときはMP4が向いています。WebMは容量を抑えやすい分、圧縮に時間がかかります。',
@@ -2923,7 +2926,7 @@ SOFTWARE.</pre></details>
       helpStep3:'Select “Compress video.” Play the result, then select “Save” to keep it.',
       helpNotesTitle:'Before you save',
       helpSizeNote:'The target size is an estimate. If the result exceeds your attachment limit, lower the target slightly and compress again.',
-      helpRetryNote:'If the automatic retry stops, select “Retry compression” to use your current settings.',
+      helpRetryNote:'If “Retry compression” appears, you can change your settings before trying again.',
       helpTabNote:'If the download stops, select “Save” again without recompressing. Keep the tab open until the download finishes. Closing it discards the result.',
       helpSettingsTitle:'Change the format, quality or audio',
       helpFormat:'Choose MP4 if you are unsure where the video will be played. WebM can produce a smaller file but takes longer to encode.',
@@ -2931,7 +2934,7 @@ SOFTWARE.</pre></details>
       helpLicenseTitle:'Software and licenses'
     });
     const $=id=>document.getElementById(id);
-    const ids=['runtimeAdvice','runtimeInfo','sourceView','viewSwitch','sourceToggle','resultToggle','settingsDetails','clearTargetButton','portableLink','targetSizeInput','targetHint','resultTarget','editSettingsButton','retryAfterError','chooseAfterError','mobilePrimaryIcon','mobilePrimaryLabel','compressLabel','removeAudioHint','languageButton','languageLabel','helpButton','helpDialog','helpCloseButton','fileInput','dropZone','filePanel','sourcePreview','sourcePreviewNote','fileName','fileFormat','fileSize','fileDuration','fileResolution','fileBitrate','bitrateNote','fileFps','fpsNote','fileType','changeFileButton','clearFileButton','resolutionSelect','codecSelect','codecHint','bitrateRange','bitrateInput','bitrateHint','recommendButton','removeAudio','outputNameInput','outputExtension','fpsSelect','speedSelect','audioBitrateSelect','progressCard','progressTitle','progressStage','progressElapsed','progressPercent','progressFill','progressDetail','logBox','cancelButton','resultCard','resultPreview','resultPreviewNote','resultOriginalSize','resultOutputSize','resultSavings','resultElapsed','resultName','renameButton','renameDialog','renameInput','renameExtension','renameForm','renameCloseButton','renameCancelButton','renameApplyButton','downloadButton','shareButton','resetButton','estimateSize','estimateCopy','estimateSavings','originalBarSize','compressButton','settingInfoDialog','settingInfoTitle','settingInfoCopy','settingInfoCloseButton','resetConfirmDialog','resetConfirmCloseButton','resetConfirmCancelButton','resetConfirmButton','toastRegion','ffmpegVersionText','ffmpegSourceLink','fileCard','settingsCard','estimateCard','mobileBar','mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileCompressButton'];
+    const ids=['runtimeAdvice','runtimeInfo','sourceView','viewSwitch','sourceToggle','resultToggle','settingsDetails','clearTargetButton','portableLink','targetSizeInput','targetHint','resultTarget','editSettingsButton','retryAfterError','chooseAfterError','mobilePrimaryIcon','mobilePrimaryLabel','compressLabel','removeAudioHint','languageButton','languageLabel','helpButton','helpDialog','helpCloseButton','fileInput','dropZone','filePanel','sourcePreview','sourcePreviewNote','fileName','fileFormat','fileSize','fileDuration','fileResolution','fileBitrate','bitrateNote','fileFps','fpsNote','fileType','changeFileButton','clearFileButton','resolutionSelect','codecSelect','codecHint','bitrateRange','bitrateInput','bitrateHint','recommendButton','removeAudio','outputNameInput','outputExtension','fpsSelect','speedSelect','audioBitrateSelect','progressCard','progressTitle','progressStage','progressElapsed','progressPercent','progressFill','progressDetail','logBox','cancelButton','resultCard','resultPreview','resultPreviewNote','resultOriginalSize','resultOutputSize','resultSavings','resultElapsed','resultName','renameButton','renameDialog','renameInput','renameExtension','renameForm','renameCloseButton','renameCancelButton','renameApplyButton','downloadButton','shareButton','resetButton','estimateSize','estimateCopy','estimateSavings','originalBarSize','compressButton','settingInfoDialog','settingInfoTitle','settingInfoCopy','settingInfoCloseButton','resetConfirmDialog','resetConfirmCloseButton','resetConfirmCancelButton','resetConfirmButton','toastRegion','ffmpegVersionText','ffmpegSourceLink','fileCard','settingsCard','estimateCard','mobileBar','mobileFileButton','mobileSettingsButton','mobileEstimateButton','mobileRetryButton','mobileCompressButton'];
     const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
     const storage={get(key){try{return localStorage.getItem(key);}catch{return null;}},set(key,value){try{localStorage.setItem(key,value);}catch{}}};
     const state={language:storage.get('lvc-language')||(navigator.language?.toLowerCase().startsWith('ja')?'ja':'en'),file:null,inputBytes:null,compressReady:false,inspectionSkipped:false,sourceUrl:null,source:{duration:NaN,width:0,height:0,bitrate:NaN,fps:NaN,rotation:0,bitrateMeasured:false,hasAudio:null},outputTargetBytes:null,failureKey:null,outputBlob:null,outputFile:null,outputUrl:null,renameTargetFile:null,worker:null,workerUrl:null,rpcId:0,pending:new Map(),processing:false,cancelRequested:false,userChangedBitrate:false,userChangedResolution:false,userChangedFps:false,logs:[],progressStartedAt:0,progressTimer:null,lastInfoKey:null,outputReduction:NaN,lastProgressRatio:0,fileGeneration:0,inspecting:false,operation:null};
@@ -2978,11 +2981,16 @@ SOFTWARE.</pre></details>
     function updateOutputExtension(){els.outputExtension.textContent=`.${codecInfo().ext}`;}
     function syncActions(target=targetBudget()){
       const hasResult=Boolean(state.outputFile);
+      const interrupted=state.failureKey==='interrupted';
+      const retryOnly=interrupted&&!hasResult;
       const canCompress=state.compressReady&&!state.processing&&!target.error;
       els.compressButton.disabled=!canCompress;
-      els.retryAfterError.disabled=!canCompress;
+      els.retryAfterError.disabled=els.mobileRetryButton.disabled=!canCompress;
+      els.mobileRetryButton.hidden=!interrupted;
+      els.mobileRetryButton.classList.toggle('primary',retryOnly);
+      els.mobileCompressButton.hidden=retryOnly;
       els.mobileCompressButton.disabled=!hasResult&&!canCompress;
-      els.mobilePrimaryLabel.textContent=t(hasResult?'download':'mobileCompress');
+      els.mobilePrimaryLabel.textContent=t(hasResult?(interrupted?'savePrevious':'download'):'mobileCompress');
       els.mobilePrimaryIcon.setAttribute('d',hasResult?'M12 3v12m0 0 5-5m-5 5-5-5 M4 16v4h16v-4':'M4 7h16M7 4v6M17 4v6M6 13h12v7H6z M9 16h6');
       els.compressLabel.textContent=t(hasResult?'recompress':'compress');
       for(const preset of sizePresets){
@@ -3195,6 +3203,7 @@ SOFTWARE.</pre></details>
       if(state.sourceUrl){URL.revokeObjectURL(state.sourceUrl);state.sourceUrl=null;}
     }
     function releaseOutput(){
+      retireDownload();
       closeResultRename();
       els.renameButton.disabled=true;
       document.body.classList.remove('has-output');
@@ -3808,10 +3817,10 @@ SOFTWARE.</pre></details>
         const isWasmCsp=/Content Security Policy|wasm-unsafe-eval|unsafe-eval/i.test(message)&&/WebAssembly|CompileError|instantiate/i.test(message);
         const isSourceUnreadable=/NotReadableError|requested file could not be read|permission problems after a reference/i.test(message);
         if(error.offlineLimit){showOfflineLimit(error);return;}
-        // A second transient interruption exhausts this job's retry. Further
-        // attempts require a user action and use the current controls.
+        // The startup window limits automatic work only. A late interruption
+        // can still be retried explicitly with the current controls.
         state.failureKey=isSourceUnreadable?'sourceUnreadable':isWasmCsp?'wasmCspFailed':
-          operation.retrying&&error.recoverable?'interrupted':'failed';
+          error.recoverable?'interrupted':'failed';
         state.logs.push(message);
         els.logBox.textContent=state.logs.slice(-200).join('\n');
         renderFailure();
@@ -3839,6 +3848,18 @@ SOFTWARE.</pre></details>
       finishProcessing();
       toast(t('cancelled'));
     }
+    // Keep the latest request alive with its result. Even if it is replaced
+    // immediately, allow the browser time to take the URL after the click.
+    const DOWNLOAD_HANDOFF_MS=30000;
+    let lastDownload=null;
+    function retireDownload(){
+      if(!lastDownload)return;
+      const {url,started}=lastDownload;
+      lastDownload=null;
+      const remaining=DOWNLOAD_HANDOFF_MS-(performance.now()-started);
+      if(remaining>0)setTimeout(()=>URL.revokeObjectURL(url),remaining);
+      else URL.revokeObjectURL(url);
+    }
     function download(silent=false){
       const file=state.outputFile;
       if(!file)return false;
@@ -3859,10 +3880,11 @@ SOFTWARE.</pre></details>
         toast(t('downloadFailed'),'error');
         return false;
       }
-      // The native download has no completion callback. Give the browser
-      // time to take the URL and never issue an automatic second download.
+      // Native downloads have no completion callback. Replace the previous
+      // URL only after the new click returns without throwing.
+      retireDownload();
+      lastDownload={url,started:performance.now()};
       setTimeout(()=>link.remove(),0);
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
       if(!silent)toast(t('downloadRequested'));
       return true;
     }
@@ -3889,11 +3911,13 @@ SOFTWARE.</pre></details>
       openSettings();
       els.resolutionSelect.focus({preventScroll:true});
     });
-    els.retryAfterError.addEventListener('click',()=>{
+    function retryCompression(){
       if(state.failureKey!=='interrupted'||els.retryAfterError.disabled)return;
       compress();
       if(state.processing)els.cancelButton.focus();
-    });
+    }
+    els.retryAfterError.addEventListener('click',retryCompression);
+    els.mobileRetryButton.addEventListener('click',retryCompression);
     els.chooseAfterError.addEventListener('click',()=>els.fileInput.click());
     els.renameButton.addEventListener('click',openResultRename);
     els.renameForm.addEventListener('submit',event=>{event.preventDefault();applyResultRename();});

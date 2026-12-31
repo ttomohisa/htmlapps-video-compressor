@@ -124,7 +124,9 @@ The script updates `dependencies.json`, downloads the matching Release, verifies
 5. Select **Compress video**, or **Compress** in the mobile bar. If inspection is still running, compression uses the currently displayed settings.
 6. Switch between **Original** and **Compressed** to compare the previews. The result shows its actual size and the difference from any target. Select **Save** or **Share**. To try other settings on the same video, select **Edit settings** and **Compress again**.
 
-If the automatic retry also stops and **Retry compression** appears, select it to use the same video and the current settings. If you already have a successful result for this video, **Save** still downloads that result. Keep this tab open and check the download in your browser. If it stops, select **Save** again. You do not need to compress the video again.
+If compression is interrupted, **Retry compression** can appear even after the first ten seconds. You can change the settings before trying again with the same video. On mobile, the bottom bar also offers **Save previous** if an earlier result is available.
+
+Keep the result open until your browser finishes downloading it. If the download stops, select **Save** again without recompressing.
 
 H.264 remains the default because it is generally faster to encode and broadly compatible. VP9 is intended for cases where a smaller file is worth longer browser-side encoding time.
 
@@ -162,9 +164,9 @@ powershell -ExecutionPolicy Bypass -File scripts/check-repository.ps1
 
 ## App releases
 
-Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.5.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.5.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
+Download a standalone HTML from [GitHub Releases](https://github.com/ttomohisa/htmlapps-video-compressor/releases). For example, open `htmlapps-video-compressor-v1.4.6.html` directly from disk, or serve `htmlapps-video-compressor-v1.4.6.mt.html` on an isolated host. Each edition also has a `.self-extract.html` download. The ZIP includes the builds, manifests and license notices. Use `SHA256SUMS.txt` to verify a download.
 
-To release, bump `version` in `app.config.json` (for this release, `1.4.4` to `1.4.5`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.5`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
+To release, bump `version` in `app.config.json` (for this release, `1.4.5` to `1.4.6`) and merge the change to `main`. A push to `main` that changes the version runs validation, tags that push's commit (for example, `v1.4.6`), and publishes the release assets. If publication fails, re-run the same workflow run in GitHub Actions.
 
 ## License
 

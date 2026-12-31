@@ -423,12 +423,13 @@ for (const codec of ['h264', 'vp9']) for (const language of ['en', 'ja']) {
     assert.equal(e.el('toastRegion').children.at(-1).textContent,
       language === 'ja' ? '圧縮結果のファイル名を変更しました。' : 'Result file renamed.');
     e.el('downloadButton').click(); assert.equal(e.context.document.body.children.at(-1).download, name + ext);
-    finishDownloadTimers(e);
+    const downloaded = resultSnapshot(e);
+    advanceTime(e, 31000);
     let shared; e.context.navigator.canShare = () => true; e.context.navigator.share = async data => { shared = data; };
     await e.api.share(); assert.equal(shared.files[0], file); assert.equal(shared.title, name + ext);
     e.el('renameButton').click(); assert.equal(e.el('renameInput').value, name);
     submitRename(e, 'again'); assert.equal(e.api.state.outputFile.name, 'again' + ext);
-    assertOutputUnchanged(e, before, false);
+    assertOutputUnchanged(e, downloaded, false);
   });
 }
 for (const action of ['cancel', 'close', 'escape', 'backdrop']) {
@@ -499,12 +500,13 @@ for (const action of ['clear', 'replace', 'recompress']) {
     const before = resultSnapshot(e); submitRename(e, 'stale'); assertOutputUnchanged(e, before);
   });
 }
-function finishDownloadTimers(e) {
-  for (const [id, timer] of e.timers) {
-    if (timer.ms === 0 || timer.ms === 30000) {
-      e.timers.delete(id);
-      timer.fn();
-    }
+function advanceTime(e, ms) {
+  const now = e.context.performance.now() + ms;
+  e.context.performance.now = () => now;
+  for (const [id, timer] of [...e.timers]) {
+    if (timer.ms > ms) { timer.ms -= ms; continue; }
+    e.timers.delete(id);
+    timer.fn();
   }
 }
 for (const language of ['en', 'ja']) test(`Save requests one download and explains how to retry: ${language}`, async () => {
@@ -545,14 +547,42 @@ for (const codec of ['h264','vp9']) test(codec + ' save is independent of previe
   assert(!e.urls.has(preview));
   assert.equal(e.urls.get(first.href), file);
   assert.deepEqual([...new Uint8Array(await e.urls.get(second.href).arrayBuffer())], [1,2,3,254]);
-  finishDownloadTimers(e);
+  advanceTime(e, 30000);
   assert(first.removed && second.removed);
   assert(!e.urls.has(first.href) && !e.urls.has(second.href));
   assert.equal(e.context.document.body.children.length, 2, 'never start a second save automatically');
   noWorkerResources(e);
 });
+test('the latest save outlives the handoff window and retires on the next save or result replacement', async () => {
+  const e = environment(); await finishOutput(e);
+  const links = e.context.document.body.children;
+  const file = e.api.state.outputFile;
+  e.el('downloadButton').click();
+  const first = links.at(-1);
+  advanceTime(e, 60000);
+  assert(first.removed);
+  assert.equal(e.urls.get(first.href), file);
+  e.el('renameButton').click(); submitRename(e, 'renamed');
+  assert.equal(e.urls.get(first.href), file, 'renaming keeps the original request alive');
+  await e.api.share();
+  const second = links.at(-1);
+  assert(!e.urls.has(first.href));
+  assert.equal(second.download, 'renamed.mp4');
+  e.el('downloadButton').click();
+  const third = links.at(-1);
+  advanceTime(e, 30000);
+  assert(!e.urls.has(second.href));
+  assert.equal(e.urls.get(third.href), e.api.state.outputFile, 'old timers cannot revoke a newer save');
+  const run = e.api.compress(); await flush();
+  e.workers.at(-1).reply(Uint8Array.of(7).buffer); await run;
+  assert(!e.urls.has(third.href));
+  assert.equal(links.length, 3);
+  e.api.clearFile();
+  assert.equal(e.urls.size, 0);
+});
 for (const step of ['URL','click']) test('a rejected download ' + step + ' keeps the file and reports only the failure', async () => {
   const e = environment(); await finishOutput(e);
+  e.el('downloadButton').click();
   const before = resultSnapshot(e);
   const reject = () => { throw new Error('synthetic refusal'); };
   const make = e.context.document.createElement;
@@ -560,10 +590,11 @@ for (const step of ['URL','click']) test('a rejected download ' + step + ' keeps
   else e.context.document.createElement = tag => tag === 'a' ? Object.assign(make(tag), { click:reject }) : make(tag);
   if (step === 'URL') e.el('downloadButton').click();
   else await e.api.share();
-  assertOutputUnchanged(e, before);
   assert.equal(e.el('toastRegion').children.length, 1);
   assert.match(e.el('toastRegion').children.at(-1).textContent, /could not.*download.*Save again/i);
   if (step === 'click') assert(e.context.document.body.children.at(-1).removed);
+  advanceTime(e, 60000);
+  assertOutputUnchanged(e, before);
 });
 test('Save without output and aborted native Share have no side effects', async () => {
   const e = environment(); e.el('downloadButton').click();
@@ -948,6 +979,7 @@ test('NotReadableError shows a local-file retry hint without losing the technica
   e.workers.at(-1).fail("NotReadableError: Failed to execute 'readAsArrayBuffer' on 'FileReaderSync'");
   await compression;
   assert.equal(e.el('progressDetail').textContent, e.api.t('sourceUnreadable'));
+  assert(e.el('retryAfterError').hidden && e.el('mobileRetryButton').hidden);
   assert.equal(e.el('toastRegion').children.at(-1).textContent, e.api.t('sourceUnreadable'));
   assert.match(e.el('logBox').textContent, /NotReadableError/);
   assert.equal(e.api.state.processing, false); noWorkerResources(e);
@@ -1082,15 +1114,19 @@ test('a cancelled or failed retry keeps the last download, until a new encode su
   await finishOutput(e);
   const file = e.api.state.outputFile;
   const url = e.api.state.outputUrl;
+  e.el('downloadButton').click();
   for (const action of ['cancel', 'fail']) {
+    const saved = e.context.document.body.children.at(-1).href;
     const job = e.api.compress();
     await flush();
+    advanceTime(e, 31000);
     if (action === 'cancel') e.api.cancel();
     else e.workers.at(-1).fail('encode diagnostic');
     await job;
     assert.equal(e.api.state.outputFile, file);
     assert.equal(e.el('resultPreview').src, url);
     assert.ok(e.urls.has(url));
+    assert.equal(e.urls.get(saved), file);
     assert.equal(e.el('mobilePrimaryLabel').textContent, 'Save');
     e.el('mobileCompressButton').click();
     assert.equal(e.el('toastRegion').children.at(-1).textContent, e.api.t('downloadRequested'));
@@ -1718,6 +1754,8 @@ for (const [kind, fault] of [
   await runThrowingWorker(e, fault);
   assert.equal(e.workers.length, 2);
   await run;
+  assert.equal(e.el('retryAfterError').hidden, kind !== 'late interruption');
+  assert.equal(e.el('mobileRetryButton').hidden, kind !== 'late interruption');
   assert.equal(e.api.state.outputFile, null);
   noWorkerResources(e);
 });
@@ -1801,6 +1839,47 @@ test('clearing a file during the retry prevents stale metadata and a third inspe
   assert.equal(e.workers.length, 2);
   noWorkerResources(e);
 });
+test('a late VP9 interruption keeps Save and accepts new settings on manual retry', async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e); await finishOutput(e);
+  const source = e.api.state.file, kept = e.api.state.outputFile;
+  e.el('codecSelect').value = 'vp9'; e.el('codecSelect').dispatch('change');
+  const start = e.workers.length;
+  const run = e.api.compress(); await flush();
+  advanceTime(e, 10001);
+  await runThrowingWorker(e, unreachableTrap());
+  await run;
+  assert.equal(e.workers.length, start + 1, 'no automatic restart after 10 seconds');
+  assert.equal(e.api.state.failureKey, 'interrupted');
+  const retry = e.el('mobileRetryButton'), save = e.el('mobileCompressButton');
+  assert(!retry.hidden && !retry.disabled && !e.el('retryAfterError').hidden);
+  assert(!save.hidden && !save.disabled);
+  assert.equal(e.el('mobilePrimaryLabel').textContent, 'Save previous');
+  e.el('languageButton').click();
+  assert.equal(e.el('mobilePrimaryLabel').textContent, '前回を保存');
+  e.el('targetSizeInput').value = '0.001'; e.el('targetSizeInput').dispatch('input');
+  assert(retry.disabled && e.el('retryAfterError').disabled);
+  assert(!save.disabled);
+  save.click();
+  assert.equal(e.urls.get(e.context.document.body.children.at(-1).href), kept);
+  e.el('targetSizeInput').value = ''; e.el('targetSizeInput').dispatch('input');
+  e.el('bitrateInput').value = '650'; e.el('bitrateInput').dispatch('change');
+  e.el('outputNameInput').value = 'updated';
+  assert(!retry.disabled);
+  retry.click(); retry.click(); await flush();
+  assert.equal(e.workers.length, start + 2);
+  assert(retry.hidden && e.el('retryAfterError').hidden);
+  const job = e.workers.at(-1), {args,inputFile} = job.message.payload;
+  assert.equal(inputFile, source);
+  assert.equal(args[args.indexOf('--video-bitrate') + 1], '650');
+  assert.equal(args[args.indexOf('--codec') + 1], 'vp9');
+  assert.equal(e.api.state.outputFile, kept);
+  job.reply(Uint8Array.of(9).buffer); await flush();
+  assert.equal(e.api.state.outputFile.name, 'updated.webm');
+  assert.equal(e.el('mobilePrimaryLabel').textContent, '保存');
+  assert(retry.hidden);
+  noWorkerResources(e);
+});
 for (const previous of [false,true]) test('after two interruptions retry requires a user action, previous result=' + previous, async () => {
   const e = environment({threading:'multi-thread'});
   validCore(e);
@@ -1827,12 +1906,15 @@ for (const previous of [false,true]) test('after two interruptions retry require
   const action = e.el('retryAfterError');
   assert.equal(action.hidden, false);
   assert.equal(action.disabled, false);
+  assert.equal(e.el('mobileRetryButton').hidden, false);
+  assert.equal(e.el('mobileCompressButton').hidden, !previous);
   e.el('languageButton').click();
   assert.match(e.el('progressDetail').textContent, /設定/);
   if (previous) assert.match(e.el('progressDetail').textContent, /前回/);
   assert.equal(e.workers.length, start + 2);
   action.click(); action.click(); await flush();
   assert.equal(action.hidden, true);
+  assert(e.el('mobileRetryButton').hidden && !e.el('mobileCompressButton').hidden);
   assert.equal(e.workers.length, start + 3);
   assert.equal(e.api.state.outputFile, kept);
   assert.deepEqual(e.workers.at(-1).message.payload.args, original.args);
@@ -1860,8 +1942,27 @@ test('a bad target blocks manual retry and clearing the source retires it', asyn
   assert(!action.disabled);
   e.api.clearFile();
   assert(action.hidden); action.click(); await flush();
+  assert(e.el('mobileRetryButton').hidden);
   assert.equal(e.workers.length, 3);
   assert.equal(e.api.state.failureKey, null);
+  noWorkerResources(e);
+});
+
+for (const [message, key] of [
+  ['Invalid data found when processing input', 'failed'],
+  ['WebAssembly.CompileError: blocked by Content Security Policy', 'wasmCspFailed'],
+  ['NotReadableError: permission problems after a reference', 'sourceUnreadable']
+]) test('a permanent failure after a retry hides both retry actions: ' + key, async () => {
+  const e = environment({threading:'multi-thread'});
+  validCore(e); await e.ready();
+  const run = e.api.compress(); await flush();
+  advanceTime(e, 10000);
+  await runThrowingWorker(e, nullReferenceTrap());
+  assert.equal(e.workers.length, 3, 'retry still allowed at exactly 10 seconds');
+  e.workers.at(-1).fail(message); await run;
+  assert.equal(e.api.state.failureKey, key);
+  assert(e.el('retryAfterError').hidden && e.el('mobileRetryButton').hidden);
+  assert(!e.el('chooseAfterError').hidden);
   noWorkerResources(e);
 });
 
@@ -1946,6 +2047,8 @@ for (const [kind,threading,fault] of [
   await run;
   assert.equal(e.api.state.processing, false);
   assert.equal(e.el('progressCard').classList.contains('has-error'), true);
+  assert.equal(e.el('retryAfterError').hidden, kind !== 'late failure');
+  assert.equal(e.el('mobileRetryButton').hidden, kind !== 'late failure');
   noWorkerResources(e);
 });
 
@@ -2177,6 +2280,7 @@ test('compression started while inspecting also shows just one persistent local 
   assert.equal(e.el('compressButton').disabled,true);
   assert.equal(e.el('mobileCompressButton').disabled,true);
   assert.equal(e.el('chooseAfterError').hidden,false);
+  assert(e.el('retryAfterError').hidden && e.el('mobileRetryButton').hidden);
   assert.match(e.el('progressDetail').textContent,/web version/i);
   assert.equal(e.el('toastRegion').children.length,0);
   noWorkerResources(e);
